@@ -50,7 +50,7 @@ namespace FPVDroneModClient.Components.Jamming
             {
                 foreach (BaseDroneController dc in ewc.DronesInRange)
                 {
-                    if (!dc || !dc.SignalController) continue;
+                    if (!dc || !dc.SignalController || ewc.Spared.Contains(dc)) continue;
                     float dist = (dc.transform.position - ewc.transform.position).magnitude;
                     dc.SignalController.JammingStrength += JammingRule.Strength(dist, ewc.MinRange, ewc.MaxRange);
                 }

@@ -11,6 +11,9 @@ namespace FPVDroneModClient.Components.Jamming
         public float MaxRange = 150f;
         public float MinRange = 10f;
 
+        // Drones this jammer leaves alone: its own squad's (Senezh docs/recon-drone.md).
+        public readonly HashSet<BaseDroneController> Spared = new HashSet<BaseDroneController>();
+
         private float _timeSinceLastCheck = 0f;
         private Collider[] _colliders = new Collider[64];
         private readonly float _timeBetweenChecks = 0.1f;

@@ -32,5 +32,19 @@ static class JammingChecks
         Check.That("dud: a dud can't be armed again", payload.Contains("public void MakeDud()") && payload.Contains("if (IsDud)"));
         Check.That("dud: a shot drone with a dud just breaks", drone.Contains("payload && !payload.IsDud"));
         Check.That("dud: losing the signal makes the payload a dud", drone.Contains("SignalController.OnSignalLost += OnSignalLostDud;") && drone.Contains("MakeDud()"));
+
+        // Senezh docs/recon-drone.md: a bot can fly a recon drone, and a jammer can spare its own squad's drone.
+        string pilot = File.Exists(Src + "Bots/BotPilot.cs") ? File.ReadAllText(Src + "Bots/BotPilot.cs") : "";
+        Check.That("bot pilot: the API exists", pilot.Contains("public static class BotPilot"));
+        foreach (string member in new[] { "FindDropped(IPlayer pilot)", "TakeControl(Component drone)",
+                     "Steer(Component drone, float climb, float forward, float side, float turn)", "Battery(Component drone)",
+                     "Refill(Component drone)", "Grounded(Component drone)", "Spare(Component jammer, Component drone)" })
+        {
+            Check.That("bot pilot: " + member, pilot.Contains("public static") && pilot.Contains(member));
+        }
+        Check.That("bot pilot: takes control without the player's camera or keys", pilot.Contains("OnPilotEnter(false)"));
+        Check.That("bot pilot: only recon drones", pilot.Contains("is ReconDroneController"));
+        Check.That("jammer: has spared drones", controller.Contains("public readonly HashSet<BaseDroneController> Spared"));
+        Check.That("jammer: skips spared drones", manager.Contains("ewc.Spared.Contains(dc)"));
     }
 }
