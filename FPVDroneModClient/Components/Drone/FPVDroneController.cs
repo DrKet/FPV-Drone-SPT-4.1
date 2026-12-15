@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using FPVDroneModClient.Components.Base;
 using FPVDroneModClient.Config;
 using FPVDroneModClient.Enum;
 using FPVDroneModClient.Flight;
 using FPVDroneModClient.Helpers;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace FPVDroneModClient.Components.Drone
 {
@@ -28,6 +30,11 @@ namespace FPVDroneModClient.Components.Drone
         private float _prefabDrag = -1f;
         private bool _flightFailed;
 
+        // The drone's own model is hidden from the pilot in Defilade flight, its shadow kept: the view turns on its own
+        // while the body tilts, which brought the frame and propellers into view (George, 2026-12-15).
+        private readonly List<Renderer> _hiddenRenderers = new List<Renderer>();
+        private readonly List<ShadowCastingMode> _hiddenShadowModes = new List<ShadowCastingMode>();
+
         public override void OnPilotEnter(bool isDoneLocally = true)
         {
             base.OnPilotEnter(isDoneLocally);
@@ -47,6 +54,7 @@ namespace FPVDroneModClient.Components.Drone
         {
             base.OnPilotExit(isDoneLocally);
             UsesDefiladeFlight = false;
+            ShowModel();
             // It drops as before, with its own drag.
             if (_prefabDrag >= 0f && RigidBody)
             {
@@ -177,6 +185,7 @@ namespace FPVDroneModClient.Components.Drone
                 _input = default;
                 _height = 999f;
                 RigidBody.drag = 0f; // the flying does its own slowing down
+                HideModel();
                 Vector3 forward = transform.forward;
                 _bodyHeading = Mathf.Atan2(forward.x, forward.z);
                 _aim.Reset(_bodyHeading);
@@ -254,6 +263,48 @@ namespace FPVDroneModClient.Components.Drone
             return Physics.Raycast(RigidBody.position, Vector3.down, out RaycastHit hit, 50f, LayersMaskController.HighPolyWithTerrainMask)
                 ? hit.distance
                 : 999f;
+        }
+
+        // Only the pilot's view changes: the renderers draw shadows only until he lets go. The HUD is left alone.
+        private void HideModel()
+        {
+            ShowModel();
+            try
+            {
+                foreach (Renderer part in GetComponentsInChildren<Renderer>(true))
+                {
+                    if (!part || (HudController && part.transform.IsChildOf(HudController.transform)))
+                        continue;
+
+                    _hiddenRenderers.Add(part);
+                    _hiddenShadowModes.Add(part.shadowCastingMode);
+                    part.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+                }
+            }
+            catch (Exception ex)
+            {
+                Plugin.Logger?.LogError($"Could not hide the drone's model from the pilot; flying on. {ex}");
+            }
+        }
+
+        private void ShowModel()
+        {
+            try
+            {
+                for (int i = 0; i < _hiddenRenderers.Count; i++)
+                {
+                    if (_hiddenRenderers[i])
+                    {
+                        _hiddenRenderers[i].shadowCastingMode = _hiddenShadowModes[i];
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Plugin.Logger?.LogError($"Could not show the drone's model again. {ex}");
+            }
+            _hiddenRenderers.Clear();
+            _hiddenShadowModes.Clear();
         }
 
         // Logged once per flight. The motors stop and it falls; the camera goes back to the drone's own.

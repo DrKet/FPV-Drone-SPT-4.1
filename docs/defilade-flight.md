@@ -71,6 +71,9 @@ Camera:
 - Leans into sideways moves and turns, dips when speeding up, lifts when braking.
 - Shakes a little, more at speed and near the ground.
 - The mod's static, HUD, signal and battery display are unchanged.
+- The drone's own model (frame, propellers, payload) is hidden from the pilot while flying; its shadow stays and others
+  still see it. George, 2026-12-15, after the first flight: because the view turns on its own while the body tilts,
+  parts of the model clipped into view. Its renderers draw shadows only until the pilot lets go.
 
 ## Settings
 
@@ -197,6 +200,7 @@ matches the build, and check BepInEx's log for errors at the next game start.
 - [ ] Fly at a Senezh squad: the breacher shoots it down.
 - [ ] Switch Flight Mode to Original in F12, take control again: the old flying is back.
 - [ ] Mouse speed feels right (tune Mouse Sensitivity in F12 if not).
+- [ ] No part of the drone shows in the view, also looking straight down and while boosting.
 
 ## Not part of this
 
