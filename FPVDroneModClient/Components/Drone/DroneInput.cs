@@ -3,6 +3,7 @@ using FPVDroneModClient.Helpers;
 using FPVDroneModClient.Config;
 using FPVDroneModClient.Interface;
 using FPVDroneModClient.Components.Base;
+using FPVDroneModClient.Flight;
 using UnityEngine;
 
 namespace FPVDroneModClient.Components.Drone
@@ -157,14 +158,96 @@ namespace FPVDroneModClient.Components.Drone
 
         private void ApplyInput()
         {
-            if (DroneController is FPVDroneController)
+            if (DroneController is FPVDroneController fpv)
             {
-                ApplyFpvInput();
+                // Defilade flight reads its keys through ReadFlightInput, once per frame from the controller.
+                if (fpv.UsesDefiladeFlight)
+                {
+                    ApplyDefiladeButtons();
+                }
+                else
+                {
+                    ApplyFpvInput();
+                }
             }
             else if (DroneController is ReconDroneController)
             {
                 ApplyReconInput();
             }
+        }
+
+        // Leave and arm, as in ApplyFpvInput. The acro inputs stay at zero.
+        private void ApplyDefiladeButtons()
+        {
+            ThrottleInput = 0f;
+            PitchInput = 0f;
+            YawInput = 0f;
+            RollInput = 0f;
+            if (Input.GetKeyDown(FPVBindsConfig.ExitDrone.Value))
+            {
+                DroneHelper.ControlDrone(false);
+            }
+            if (Input.GetKeyDown(FPVBindsConfig.ToggleArmed.Value))
+            {
+                DroneController.Armable?.ToggleArmed();
+            }
+            if (ControllerConnected)
+            {
+                if (ButtonY && !_prevY)
+                {
+                    DroneController.Armable?.ToggleArmed();
+                }
+                if (ButtonB && !_prevB)
+                {
+                    DroneHelper.ControlDrone(false);
+                }
+                _prevA = ButtonA;
+                _prevB = ButtonB;
+                _prevX = ButtonX;
+                _prevY = ButtonY;
+                _prevRb = ButtonRB;
+                _prevLb = ButtonLB;
+            }
+        }
+
+        // Keys, mouse and gamepad for Defilade flight, for this frame.
+        public FlightInput ReadFlightInput()
+        {
+            var input = new FlightInput
+            {
+                Forward = KeyAxis(DefiladeFlightConfig.Forward.Value, DefiladeFlightConfig.Back.Value),
+                Side = KeyAxis(DefiladeFlightConfig.Right.Value, DefiladeFlightConfig.Left.Value),
+                Climb = KeyAxis(DefiladeFlightConfig.Climb.Value, DefiladeFlightConfig.Sink.Value),
+                Boost = Input.GetKey(DefiladeFlightConfig.Boost.Value),
+                Turn = KeyAxis(DefiladeFlightConfig.TurnRight.Value, DefiladeFlightConfig.TurnLeft.Value)
+                    + KeyAxis(DefiladeFlightConfig.TurnRight2.Value, DefiladeFlightConfig.TurnLeft2.Value),
+                Aim = KeyAxis(DefiladeFlightConfig.AimUp.Value, DefiladeFlightConfig.AimDown.Value)
+            };
+            if (FPVBindsConfig.MouseEnabled.Value)
+            {
+                input.MouseX = Input.GetAxis("Mouse X");
+                input.MouseY = Input.GetAxis("Mouse Y");
+            }
+            if (ControllerConnected)
+            {
+                input.Forward += LeftStickY;
+                input.Side += LeftStickX;
+                input.Climb += RightTrigger - LeftTrigger;
+                input.Boost |= ButtonRB;
+                input.Turn += RightStickX;
+                input.Aim += RightStickY;
+            }
+            input.Forward = Mathf.Clamp(input.Forward, -1f, 1f);
+            input.Side = Mathf.Clamp(input.Side, -1f, 1f);
+            input.Climb = Mathf.Clamp(input.Climb, -1f, 1f);
+            input.Turn = Mathf.Clamp(input.Turn, -1f, 1f);
+            input.Aim = Mathf.Clamp(input.Aim, -1f, 1f);
+            return input;
+        }
+
+        private static float KeyAxis(KeyCode positive, KeyCode negative)
+        {
+            return (Input.GetKey(positive) ? 1f : 0f) - (Input.GetKey(negative) ? 1f : 0f);
         }
 
         private void ApplyFpvInput()

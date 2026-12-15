@@ -8,6 +8,7 @@ namespace FPVDroneModClient.Components.Drone
     public class FPVDroneController : BaseDroneController
     {
         public bool IsArmed { get; set; }
+        public bool UsesDefiladeFlight { get; private set; }
         
         public override void OnPilotEnter(bool isDoneLocally = true)
         {
