@@ -6,6 +6,7 @@ static class Program
         ModelChecks.Run();
         CameraChecks.Run();
         PairingChecks.Run();
+        ContactChecks.Run();
         return Check.Finish();
     }
 }
