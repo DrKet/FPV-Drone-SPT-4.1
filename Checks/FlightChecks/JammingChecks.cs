@@ -46,5 +46,7 @@ static class JammingChecks
         Check.That("bot pilot: only recon drones", pilot.Contains("is ReconDroneController"));
         Check.That("jammer: has spared drones", controller.Contains("public readonly HashSet<BaseDroneController> Spared"));
         Check.That("jammer: skips spared drones", manager.Contains("ewc.Spared.Contains(dc)"));
+        // George, 2026-12-15: a bot's recon drone 50 m up was silent (full volume only within 1 m). Heard from far off.
+        Check.That("bot pilot: the drone is heard from afar", pilot.Contains("AudioSource.minDistance = BotSoundMinDistance") && pilot.Contains("AudioSource.maxDistance = BotSoundMaxDistance"));
     }
 }

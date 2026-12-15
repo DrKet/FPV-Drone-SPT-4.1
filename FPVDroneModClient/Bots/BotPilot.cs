@@ -12,6 +12,11 @@ namespace FPVDroneModClient.Bots
     // player's keys would; DroneInput stays disabled, so the keyboard never overwrites them.
     public static class BotPilot
     {
+        // A player's own drone plays at full volume only within 1 m; a bot's drone overhead would be silent. Full volume
+        // within this distance (m), fading out to the max (m) (George, 2026-12-15).
+        private const float BotSoundMinDistance = 20f;
+        private const float BotSoundMaxDistance = 250f;
+
         // The recon drone this player dropped that is out in the world, or null.
         public static Component FindDropped(IPlayer pilot)
         {
@@ -33,6 +38,11 @@ namespace FPVDroneModClient.Bots
             if (!(drone is ReconDroneController recon) || recon.IsAboutToBeDestroyed) return false;
             recon.GetReferences();
             recon.OnPilotEnter(false);
+            if (recon.DroneSoundController && recon.DroneSoundController.AudioSource)
+            {
+                recon.DroneSoundController.AudioSource.minDistance = BotSoundMinDistance;
+                recon.DroneSoundController.AudioSource.maxDistance = BotSoundMaxDistance;
+            }
             recon.SignalController.DistanceStrength = 1f;
             Steer(recon, 0f, 0f, 0f, 0f);
             return true;
