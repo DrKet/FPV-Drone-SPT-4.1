@@ -25,6 +25,14 @@ namespace FPVDroneModClient.Patches
                 Transform cameraTransform = DroneHelper.CurrentController.CameraPos.transform;
                 Vector3 dronePos = cameraTransform.position;
                 Quaternion droneAng = cameraTransform.rotation;
+
+                // Defilade flight: the view follows the pilot's aim, with its lean, dip and shake.
+                if (DroneHelper.CurrentController is FPVDroneController fpv && fpv.HasFlightCamera)
+                {
+                    __instance.Camera.transform.position = dronePos;
+                    __instance.Camera.transform.rotation = fpv.FlightCameraRotation;
+                    return;
+                }
                 float configAngleOffset = FPVDroneConfig.DroneCameraAngleOffset.Value;
 
                 Quaternion offset = Quaternion.AngleAxis(configAngleOffset, cameraTransform.right);

@@ -1,5 +1,8 @@
+using System;
 using FPVDroneModClient.Components.Base;
 using FPVDroneModClient.Config;
+using FPVDroneModClient.Enum;
+using FPVDroneModClient.Flight;
 using FPVDroneModClient.Helpers;
 using UnityEngine;
 
@@ -8,8 +11,23 @@ namespace FPVDroneModClient.Components.Drone
     public class FPVDroneController : BaseDroneController
     {
         public bool IsArmed { get; set; }
+
+        // Defilade flight (George's dev copy, 2026-12-15, docs/defilade-flight.md). True while the local pilot
+        // flies this drone with Flight Mode = Defilade.
         public bool UsesDefiladeFlight { get; private set; }
-        
+        public bool HasFlightCamera => UsesDefiladeFlight && !_flightFailed;
+        public Quaternion FlightCameraRotation => _camera.Rotation;
+
+        private FlightSettings _flight = new FlightSettings();
+        private readonly FlightAim _aim = new FlightAim();
+        private readonly FlightCamera _camera = new FlightCamera();
+        private FlightInput _input;
+        private Vector3 _windPhase;
+        private float _bodyHeading;
+        private float _height = 999f;
+        private float _prefabDrag = -1f;
+        private bool _flightFailed;
+
         public override void OnPilotEnter(bool isDoneLocally = true)
         {
             base.OnPilotEnter(isDoneLocally);
@@ -17,6 +35,23 @@ namespace FPVDroneModClient.Components.Drone
             HudController.CustomizedText.enabled = FPVDroneConfig.EnableCustomizedText.Value;
             HudController.CustomizedText.enableWordWrapping = FPVDroneConfig.CustomizedTextWrapping.Value;
             HudController.SetCustomizedText(FPVDroneConfig.CustomizedText.Value);
+
+            UsesDefiladeFlight = isDoneLocally && DefiladeFlightConfig.FlightMode.Value == EFlightMode.Defilade;
+            if (UsesDefiladeFlight)
+            {
+                StartFlight();
+            }
+        }
+
+        public override void OnPilotExit(bool isDoneLocally = true)
+        {
+            base.OnPilotExit(isDoneLocally);
+            UsesDefiladeFlight = false;
+            // It drops as before, with its own drag.
+            if (_prefabDrag >= 0f && RigidBody)
+            {
+                RigidBody.drag = _prefabDrag;
+            }
         }
 
         protected override void Start()
@@ -28,7 +63,7 @@ namespace FPVDroneModClient.Components.Drone
                 HudController.SetArmedTextVisible(Armable.IsArmed);
             }
         }
-        
+
         public override void ApplyPitch(float amount)
         {
             RigidBody.rotation *= Quaternion.Euler(amount, 0, 0);
@@ -48,7 +83,7 @@ namespace FPVDroneModClient.Components.Drone
         {
             amount = Mathf.Clamp01(amount);
             float thrustForce = ThrustForce * amount;
-            
+
             Vector3 velocity = RigidBody.velocity;
             Vector3 upForce = transform.up * thrustForce;
             Vector3 counterForce = Vector3.zero;
@@ -65,7 +100,13 @@ namespace FPVDroneModClient.Components.Drone
         protected override void FixedUpdate()
         {
             base.FixedUpdate();
-            
+
+            if (UsesDefiladeFlight)
+            {
+                FlyStep();
+                return;
+            }
+
             Thrust = Mathf.Lerp(Thrust, DroneInput.ThrottleInput, PropellerAccelerationSpeed * Time.fixedDeltaTime);
             ApplyThrust(Thrust);
         }
@@ -73,7 +114,13 @@ namespace FPVDroneModClient.Components.Drone
         protected override void Update()
         {
             base.Update();
-            
+
+            if (UsesDefiladeFlight)
+            {
+                FlyFrame();
+                return;
+            }
+
             float dt = Time.deltaTime;
             if (!DroneInput)
             {
@@ -103,16 +150,118 @@ namespace FPVDroneModClient.Components.Drone
             PropellerAccelerationSpeed = FPVDroneConfig.DronePropellerAccelerationSpeed.Value;
             MinPropellerSpeed = FPVDroneConfig.DroneMinPropellerSpeed.Value;
             MaxPropellerSpeed = FPVDroneConfig.DroneMaxPropellerSpeed.Value;
-            
+
             BatteryDecayRateIdle = FPVDroneConfig.DroneBatteryDecayIdle.Value;
             BatteryDecayRateAccel = FPVDroneConfig.DroneBatteryDecayAccel.Value;
+
+            // Defilade flight: its numbers, and the prefab's drag kept for Original flight and for dropping.
+            if (_prefabDrag < 0f)
+            {
+                _prefabDrag = RigidBody.drag;
+            }
+            RigidBody.drag = _prefabDrag;
+            _flight = DefiladeFlightConfig.ToSettings();
         }
 
         public override void OnToggleArmed(bool newState)
         {
             HudController.SetArmedTextVisible(newState);
         }
-        
+
+        // Taking control in Defilade flight: aim where the drone faces, a little down.
+        private void StartFlight()
+        {
+            try
+            {
+                _flightFailed = false;
+                _input = default;
+                _height = 999f;
+                RigidBody.drag = 0f; // the flying does its own slowing down
+                Vector3 forward = transform.forward;
+                _bodyHeading = Mathf.Atan2(forward.x, forward.z);
+                _aim.Reset(_bodyHeading);
+                _windPhase = new Vector3(
+                    UnityEngine.Random.Range(0f, 2f * Mathf.PI),
+                    UnityEngine.Random.Range(0f, 2f * Mathf.PI),
+                    UnityEngine.Random.Range(0f, 2f * Mathf.PI));
+                _camera.Reset(_aim, CameraPos.position);
+            }
+            catch (Exception ex)
+            {
+                FailFlight(ex);
+            }
+        }
+
+        // Each frame: read the input once, move the aim and the camera.
+        private void FlyFrame()
+        {
+            if (_flightFailed) return;
+            try
+            {
+                float dt = Time.deltaTime;
+                _input = DroneInput.ReadFlightInput();
+                _aim.Apply(_input, _flight, dt);
+                _camera.Update(_aim, CameraPos.position, _height, dt, Time.time, _flight);
+            }
+            catch (Exception ex)
+            {
+                FailFlight(ex);
+            }
+        }
+
+        // Each physics step: push toward the wanted speed and tilt the body.
+        private void FlyStep()
+        {
+            if (_flightFailed)
+            {
+                Thrust = 0f;
+                return;
+            }
+            try
+            {
+                float dt = Time.fixedDeltaTime;
+                _height = HeightAboveGround();
+
+                bool powered = BatteryResource != null && BatteryResource.Value > 0f && SignalController.HasSignal;
+                if (!powered || (Grounded && !_input.Moving))
+                {
+                    // Motors idle: no force, so it sits on the ground or falls.
+                    Thrust = Mathf.Lerp(Thrust, 0f, PropellerAccelerationSpeed * dt);
+                    return;
+                }
+
+                Vector3 gravity = RigidBody.useGravity ? Physics.gravity : Vector3.zero;
+                Vector3 velocity = RigidBody.velocity;
+                Vector3 wind = FlightModel.Wind(Time.time, _windPhase, _height, _flight);
+                Vector3 wanted = FlightModel.WantedVelocity(_input, _aim, velocity, Grounded, wind, _flight);
+                Vector3 accel = FlightModel.Acceleration(wanted, velocity, dt, _flight);
+                RigidBody.AddForce(accel - gravity, ForceMode.Acceleration);
+
+                _bodyHeading = FlightMath.EaseAngle(_bodyHeading, _aim.Yaw, _flight.CameraFollow, dt);
+                RigidBody.MoveRotation(FlightModel.BodyRotation(_bodyHeading, accel, gravity, _flight.MaxTiltDegrees));
+                RigidBody.angularVelocity = Vector3.zero;
+
+                Thrust = FlightModel.Thrust(accel, gravity, ThrustForce);
+            }
+            catch (Exception ex)
+            {
+                FailFlight(ex);
+            }
+        }
+
+        private float HeightAboveGround()
+        {
+            return Physics.Raycast(RigidBody.position, Vector3.down, out RaycastHit hit, 50f, LayersMaskController.HighPolyWithTerrainMask)
+                ? hit.distance
+                : 999f;
+        }
+
+        // Logged once per flight. The motors stop and it falls; the camera goes back to the drone's own.
+        private void FailFlight(Exception ex)
+        {
+            _flightFailed = true;
+            Thrust = 0f;
+            Plugin.Logger?.LogError($"Defilade flight stopped after an error; the drone will fall. {ex}");
+        }
     }
 }
-
