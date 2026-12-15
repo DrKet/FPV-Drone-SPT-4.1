@@ -22,5 +22,15 @@ static class JammingChecks
         Check.That("jamming: the manager picks up jammers that woke before it", manager.Contains("FindObjectsOfType<ElectronicWarfareController>"));
         Check.That("jamming: a jammer registers only with a live manager", controller.Contains("if (ElectronicWarfareManager.Instance)"));
         Check.That("jamming: a manager every raid", started.Contains("AddComponent<ElectronicWarfareManager>()"));
+
+        // A drone that loses its signal carries a dud from then on (George, 2026-12-15: a jammed drone diving at the
+        // signaller still killed him, its bomb going off where it hit the ground).
+        string payload = File.ReadAllText(Src + "Components/Base/BasePayloadController.cs");
+        string drone = File.ReadAllText(Src + "Components/Base/BaseDroneController.cs");
+        Check.That("dud: a payload can be a dud", payload.Contains("public bool IsDud"));
+        Check.That("dud: a dud never goes off", payload.IndexOf("if (IsDud) return;") >= 0 && payload.IndexOf("if (IsDud) return;") < payload.IndexOf("GetItemComponent<ExplosiveAmmoComponent>"));
+        Check.That("dud: a dud can't be armed again", payload.Contains("public void MakeDud()") && payload.Contains("if (IsDud)"));
+        Check.That("dud: a shot drone with a dud just breaks", drone.Contains("payload && !payload.IsDud"));
+        Check.That("dud: losing the signal makes the payload a dud", drone.Contains("SignalController.OnSignalLost += OnSignalLostDud;") && drone.Contains("MakeDud()"));
     }
 }

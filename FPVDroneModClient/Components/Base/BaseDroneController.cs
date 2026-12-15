@@ -175,7 +175,16 @@ namespace FPVDroneModClient.Components.Base
             if (SignalController)
             {
                 SignalController.OnSignalLost += () => DroneHelper.ControlDrone(false);
+                SignalController.OnSignalLost -= OnSignalLostDud;
+                SignalController.OnSignalLost += OnSignalLostDud;
             }
+        }
+
+        // A drone that loses its signal carries a dud from then on (Senezh docs/jammer.md, George 2026-12-15): a jammed
+        // drone keeps flying on its momentum, and its bomb used to go off wherever it hit.
+        private void OnSignalLostDud()
+        {
+            if (Detonatable is BasePayloadController payload) payload.MakeDud();
         }
 
         protected abstract void UpdateFromConfig();
@@ -252,7 +261,7 @@ namespace FPVDroneModClient.Components.Base
             if (IsAboutToBeDestroyed) return;
             
             IDetonatable detonatable = GetComponentInChildren<IDetonatable>(true);
-            if (detonatable is BasePayloadController payload)
+            if (detonatable is BasePayloadController payload && !payload.IsDud)
             { 
                 payload.OnHit(damageInfo);
                 return;

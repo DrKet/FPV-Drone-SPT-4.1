@@ -27,6 +27,21 @@ namespace FPVDroneModClient.Components.Base
         public BallisticCollider BallisticCollider;
         public bool IsBeingDetonated = false;
 
+        // Set when the drone loses its signal (jammed or out of range): from then on it can't go off or be armed again.
+        public bool IsDud { get; private set; }
+
+        public void MakeDud()
+        {
+            if (IsDud) return;
+            IsDud = true;
+            if (IsArmed)
+            {
+                IsArmed = false;
+                OnToggleArmed?.Invoke(false);
+            }
+            Plugin.Logger?.LogInfo("A drone lost its signal: its payload is a dud");
+        }
+
         private void Awake()
         {
             BallisticCollider = GetComponentInChildren<BallisticCollider>();
@@ -48,6 +63,11 @@ namespace FPVDroneModClient.Components.Base
 
         public virtual void ToggleArmed()
         {
+            if (IsDud)
+            {
+                IsArmed = false;
+                return;
+            }
             IsArmed = !IsArmed;
             
             OnToggleArmed?.Invoke(IsArmed);
@@ -55,6 +75,7 @@ namespace FPVDroneModClient.Components.Base
 
         public virtual void Detonate()
         {
+            if (IsDud) return;
             var explosiveComponent = Item.GetItemComponent<ExplosiveAmmoComponent>();
             if (explosiveComponent != null && Item is PayloadItem payloadItem)
             {
