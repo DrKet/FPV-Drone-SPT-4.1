@@ -4,6 +4,7 @@ static class Program
     {
         AimChecks.Run();
         ModelChecks.Run();
+        CameraChecks.Run();
         return Check.Finish();
     }
 }
