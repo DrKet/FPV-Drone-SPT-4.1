@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace FPVDroneModClient.Flight
 {
-    // Defilade flight, one physics step at a time (docs/defilade-flight.md, "How it works").
+    // Mouse-aim flight, one physics step at a time (docs/mouse-aim-flight.md, "How it works").
     public static class FlightModel
     {
         public const float WashHeight = 2.5f; // below this the wind and the camera shake are stronger

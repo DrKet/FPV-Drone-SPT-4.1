@@ -9,8 +9,8 @@ namespace FPVDroneModClient.Globals
         public static string ReconBinds = "Recon Drone Keybinds";
         public static string PP = "Post Processing";
         public static string Explosion = "Explosions";
-        public static string Flight = "Defilade Flight";
-        public static string FlightBinds = "Defilade Flight Keybinds";
+        public static string Flight = "Flight";
+        public static string FlightBinds = "Flight Keybinds";
 
         public static string Format(int order, string category)
         {

@@ -25,7 +25,7 @@ static class AimChecks
     static void Defaults()
     {
         var s = new FlightSettings();
-        Check.That("settings: Defilade's numbers by default",
+        Check.That("settings: the design's numbers by default",
             s.CruiseSpeed == 19f && s.BoostSpeed == 33f && s.StrafeSpeed == 9f && s.ClimbSpeed == 7f
             && s.ReverseSpeed == 5f && s.Response == 0.42f && s.MaxAcceleration == 30f && s.Coast == 0.55f
             && s.MaxTiltDegrees == 48f && s.Wind == 0.7f && s.MouseSensitivity == 1.5f && !s.InvertMouseY

@@ -1,4 +1,4 @@
-# Defilade flight for the FPV drone
+# Mouse-aim flight for the FPV drone
 
 A second way of flying the FPV drone in George's dev copy of the FPV Drone Mod (peinwastaken, MIT,
 `4.1-dev` at 20a6e69). Design approved by George on 2026-12-15.
@@ -32,14 +32,14 @@ used as the starting settings.
 
 ## George's decisions (2026-12-15)
 
-- Defilade style, not a realistic self-levelling mode.
+- Mouse-aim style, not a realistic self-levelling mode.
 - Leaving the drone mid-air (Backspace) drops it, as now.
-- The original flying stays available as a setting. Defilade is the default in his dev install.
+- The original flying stays available as a setting. Mouse-aim flight is the default in his dev install.
 - Only the FPV drone. The recon drone is not touched.
 
 ## What the pilot gets
 
-Keys, while flying the FPV drone with Defilade flight on (all rebindable in F12):
+Keys, while flying the FPV drone with mouse-aim flight on (all rebindable in F12):
 - Mouse: aim. Mouse up aims up. `Invert Mouse Y` is off.
 - W: fly toward the aim. Aiming down and pressing W dives, aiming up climbs.
 - S: brake hard, then back away slowly, level.
@@ -77,10 +77,10 @@ Camera:
 
 ## Settings
 
-New section `6. Defilade Flight` in the F12 menu. Existing sections keep their numbers, so George's saved
+New section `6. Flight` in the F12 menu. Existing sections keep their numbers, so George's saved
 settings stay where they are. Like all FPV settings, changes apply the next time you take control of the drone
 (`UpdateFromConfig` runs in `OnPilotEnter`).
-- Flight Mode: Defilade or Original. Default Defilade.
+- Flight Mode: MouseAim or Original. Default MouseAim.
 - Cruise Speed 19, Boost Speed 33, Strafe Speed 9, Climb Speed 7, Reverse Speed 5 (m/s).
 - Response 0.42 s (how fast it reaches the asked-for speed), Max Acceleration 30 m/s², Coast 0.55 (the share of its
   level speed it keeps asking for with no move key held; lower stops sooner), Max Tilt 48°.
@@ -89,7 +89,7 @@ settings stay where they are. Like all FPV settings, changes apply the next time
   Key Aim Speed 69°/s.
 - Camera Follow 15 per second; Camera Lean, Camera Dip and Camera Shake 1 each (multipliers; 0 turns one off).
 
-New section `7. Defilade Flight Keybinds`: Forward W, Back S, Left A, Right D, Climb Space, Sink C, Boost
+New section `7. Flight Keybinds`: Forward W, Back S, Left A, Right D, Climb Space, Sink C, Boost
 LeftShift, Turn Left Q, Turn Right E, Turn Left 2 LeftArrow, Turn Right 2 RightArrow, Aim Up UpArrow,
 Aim Down DownArrow. Arm and Exit stay in `2. FPV Drone Keybinds`.
 
@@ -116,7 +116,7 @@ Wanted speed v*, every physics step (v is the drone's current velocity):
 Acceleration:
 - a = (v* − v) / response, cut to max acceleration, then cut again so the new speed doesn't pass boost speed.
 - Applied as `AddForce(a − Physics.gravity, ForceMode.Acceleration)`, so the net acceleration is a, gravity
-  included. `RigidBody.drag` is 0 in Defilade flight (the prefab's own drag would fight it) and the prefab's
+  included. `RigidBody.drag` is 0 in mouse-aim flight (the prefab's own drag would fight it) and the prefab's
   value in Original.
 
 Body:
@@ -139,11 +139,11 @@ Camera, every frame (`Update`, after the rigidbody's interpolation):
 - Shake: 0.0055 rad × (0.4 + speed / boost speed), × 2.2 below 2.5 m, × Camera Shake, as sin(31t) on pitch and
   cos(27t) on roll.
 - Pitch after dip and shake stays within −86° and +69°.
-- `CameraPositionPatch` uses this rotation at `CameraPos` for an FPV drone in Defilade flight. Everything else
+- `CameraPositionPatch` uses this rotation at `CameraPos` for an FPV drone in mouse-aim flight. Everything else
   (Original flight, the recon drone) is unchanged.
 
 Code (in `FPVDroneModClient`):
-- `Flight/FlightSettings.cs`: the numbers above, with Defilade's as defaults.
+- `Flight/FlightSettings.cs`: the numbers above, with the numbers read from the demo as defaults.
 - `Flight/FlightInput.cs`: forward, side, climb, boost, turn, aim, mouse X and Y for one frame.
 - `Flight/FlightAim.cs`: ψ and θ, and applying a frame's input.
 - `Flight/FlightModel.cs`: wanted speed, acceleration, wind, body rotation, `Thrust`.
@@ -151,16 +151,16 @@ Code (in `FPVDroneModClient`):
 - These five use only `Vector3`, `Mathf` and `Quaternion`'s constructor, multiplication and vector rotation, which
   are plain C# in UnityEngine.CoreModule, so they run in the checks outside the game. Rotations are built with
   their own axis-angle helper, not `Quaternion.Euler` or `LookRotation` (engine calls).
-- `Config/DefiladeFlightConfig.cs`: the two new sections and `ToSettings()`. Bound in `Plugin.Awake` after the
+- `Config/FlightConfig.cs`: the two new sections and `ToSettings()`. Bound in `Plugin.Awake` after the
   existing six.
-- `FPVDroneController`: reads the mode in `UpdateFromConfig`. In Defilade flight its `Update` reads
+- `FPVDroneController`: reads the mode in `UpdateFromConfig`. In mouse-aim flight its `Update` reads
   `DroneInput.ReadFlightInput()` once and updates the aim and camera, and its `FixedUpdate` flies; the original
   `ApplyPitch`/`ApplyYaw`/`ApplyRoll` and `ApplyThrust` paths run only in Original.
-- `DroneInput`: `ReadFlightInput()` (keys, mouse, gamepad), and in Defilade flight its own `Update` only handles
+- `DroneInput`: `ReadFlightInput()` (keys, mouse, gamepad), and in mouse-aim flight its own `Update` only handles
   arm and leave.
 - `CameraPositionPatch`: the branch above.
 
-Errors: the Defilade parts of `Update` and `FixedUpdate` are in try/catch. The first error is logged with
+Errors: the mouse-aim parts of `Update` and `FixedUpdate` are in try/catch. The first error is logged with
 `Plugin.Logger.LogError` (not `DebugLogger`, which is silent unless debug is on); after that the drone stops
 flying for that flight, its motors idle and it falls, and the camera goes back to `CameraPos`. The game keeps
 running.
@@ -208,3 +208,8 @@ matches the build, and check BepInEx's log for errors at the next game start.
 - Defilade's height ceiling, boost zoom, crash tumble and link-loss rules. The mod keeps its own signal and jamming.
 - Fika: this install has no Fika part of the drone mod. A Fika version would need the new attitude synced.
 - Offering this back to peinwastaken: George's call, later.
+
+## Updates
+
+- 2026-12-15: renamed (George): it is "mouse-aim flight", never named after the game. F12 sections `6. Flight` and
+  `7. Flight Keybinds`, Flight Mode `MouseAim` or `Original`. Code: `FlightConfig`, `UsesMouseAimFlight`.

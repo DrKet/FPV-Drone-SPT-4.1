@@ -26,7 +26,7 @@ namespace FPVDroneModClient.Patches
                 Vector3 dronePos = cameraTransform.position;
                 Quaternion droneAng = cameraTransform.rotation;
 
-                // Defilade flight: the view follows the pilot's aim, with its lean, dip and shake.
+                // Mouse-aim flight: the view follows the pilot's aim, with its lean, dip and shake.
                 if (DroneHelper.CurrentController is FPVDroneController fpv && fpv.HasFlightCamera)
                 {
                     __instance.Camera.transform.position = dronePos;

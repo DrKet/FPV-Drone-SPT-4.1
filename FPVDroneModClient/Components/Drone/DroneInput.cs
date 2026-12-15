@@ -160,10 +160,10 @@ namespace FPVDroneModClient.Components.Drone
         {
             if (DroneController is FPVDroneController fpv)
             {
-                // Defilade flight reads its keys through ReadFlightInput, once per frame from the controller.
-                if (fpv.UsesDefiladeFlight)
+                // Mouse-aim flight reads its keys through ReadFlightInput, once per frame from the controller.
+                if (fpv.UsesMouseAimFlight)
                 {
-                    ApplyDefiladeButtons();
+                    ApplyMouseAimButtons();
                 }
                 else
                 {
@@ -177,7 +177,7 @@ namespace FPVDroneModClient.Components.Drone
         }
 
         // Leave and arm, as in ApplyFpvInput. The acro inputs stay at zero.
-        private void ApplyDefiladeButtons()
+        private void ApplyMouseAimButtons()
         {
             ThrottleInput = 0f;
             PitchInput = 0f;
@@ -210,18 +210,18 @@ namespace FPVDroneModClient.Components.Drone
             }
         }
 
-        // Keys, mouse and gamepad for Defilade flight, for this frame.
+        // Keys, mouse and gamepad for mouse-aim flight, for this frame.
         public FlightInput ReadFlightInput()
         {
             var input = new FlightInput
             {
-                Forward = KeyAxis(DefiladeFlightConfig.Forward.Value, DefiladeFlightConfig.Back.Value),
-                Side = KeyAxis(DefiladeFlightConfig.Right.Value, DefiladeFlightConfig.Left.Value),
-                Climb = KeyAxis(DefiladeFlightConfig.Climb.Value, DefiladeFlightConfig.Sink.Value),
-                Boost = Input.GetKey(DefiladeFlightConfig.Boost.Value),
-                Turn = KeyAxis(DefiladeFlightConfig.TurnRight.Value, DefiladeFlightConfig.TurnLeft.Value)
-                    + KeyAxis(DefiladeFlightConfig.TurnRight2.Value, DefiladeFlightConfig.TurnLeft2.Value),
-                Aim = KeyAxis(DefiladeFlightConfig.AimUp.Value, DefiladeFlightConfig.AimDown.Value)
+                Forward = KeyAxis(FlightConfig.Forward.Value, FlightConfig.Back.Value),
+                Side = KeyAxis(FlightConfig.Right.Value, FlightConfig.Left.Value),
+                Climb = KeyAxis(FlightConfig.Climb.Value, FlightConfig.Sink.Value),
+                Boost = Input.GetKey(FlightConfig.Boost.Value),
+                Turn = KeyAxis(FlightConfig.TurnRight.Value, FlightConfig.TurnLeft.Value)
+                    + KeyAxis(FlightConfig.TurnRight2.Value, FlightConfig.TurnLeft2.Value),
+                Aim = KeyAxis(FlightConfig.AimUp.Value, FlightConfig.AimDown.Value)
             };
             if (FPVBindsConfig.MouseEnabled.Value)
             {

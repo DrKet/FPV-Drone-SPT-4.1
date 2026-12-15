@@ -7,9 +7,9 @@ using UnityEngine;
 
 namespace FPVDroneModClient.Config
 {
-    // Sections "6. Defilade Flight" and "7. Defilade Flight Keybinds" (docs/defilade-flight.md).
+    // Sections "6. Flight" and "7. Flight Keybinds" (docs/mouse-aim-flight.md).
     // The defaults come from FlightSettings, so there is one place for the numbers.
-    public static class DefiladeFlightConfig
+    public static class FlightConfig
     {
         public static ConfigEntry<EFlightMode> FlightMode;
         public static ConfigEntry<float> CruiseSpeed;
@@ -51,8 +51,8 @@ namespace FPVDroneModClient.Config
             var d = new FlightSettings();
             int o = 1000;
 
-            FlightMode = cfg.Bind(section, "Flight Mode", EFlightMode.Defilade, new ConfigDescription(
-                "Defilade: the mouse aims, W flies toward the aim, and the drone holds still when no key is held. "
+            FlightMode = cfg.Bind(section, "Flight Mode", EFlightMode.MouseAim, new ConfigDescription(
+                "MouseAim: the mouse aims, W flies toward the aim, and the drone holds still when no key is held. "
                 + "Original: the mod's own flying. Applies the next time you take control.",
                 null, new ConfigurationManagerAttributes { Order = o }));
             o -= 10;

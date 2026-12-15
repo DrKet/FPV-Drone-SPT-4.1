@@ -14,10 +14,10 @@ namespace FPVDroneModClient.Components.Drone
     {
         public bool IsArmed { get; set; }
 
-        // Defilade flight (George's dev copy, 2026-12-15, docs/defilade-flight.md). True while the local pilot
-        // flies this drone with Flight Mode = Defilade.
-        public bool UsesDefiladeFlight { get; private set; }
-        public bool HasFlightCamera => UsesDefiladeFlight && !_flightFailed;
+        // Mouse-aim flight (George's dev copy, 2026-12-15, docs/mouse-aim-flight.md). True while the local pilot
+        // flies this drone with Flight Mode = MouseAim.
+        public bool UsesMouseAimFlight { get; private set; }
+        public bool HasFlightCamera => UsesMouseAimFlight && !_flightFailed;
         public Quaternion FlightCameraRotation => _camera.Rotation;
 
         private FlightSettings _flight = new FlightSettings();
@@ -30,7 +30,7 @@ namespace FPVDroneModClient.Components.Drone
         private float _prefabDrag = -1f;
         private bool _flightFailed;
 
-        // The drone's own model is hidden from the pilot in Defilade flight, its shadow kept: the view turns on its own
+        // The drone's own model is hidden from the pilot in mouse-aim flight, its shadow kept: the view turns on its own
         // while the body tilts, which brought the frame and propellers into view (George, 2026-12-15).
         private readonly List<Renderer> _hiddenRenderers = new List<Renderer>();
         private readonly List<ShadowCastingMode> _hiddenShadowModes = new List<ShadowCastingMode>();
@@ -43,8 +43,8 @@ namespace FPVDroneModClient.Components.Drone
             HudController.CustomizedText.enableWordWrapping = FPVDroneConfig.CustomizedTextWrapping.Value;
             HudController.SetCustomizedText(FPVDroneConfig.CustomizedText.Value);
 
-            UsesDefiladeFlight = isDoneLocally && DefiladeFlightConfig.FlightMode.Value == EFlightMode.Defilade;
-            if (UsesDefiladeFlight)
+            UsesMouseAimFlight = isDoneLocally && FlightConfig.FlightMode.Value == EFlightMode.MouseAim;
+            if (UsesMouseAimFlight)
             {
                 StartFlight();
             }
@@ -53,7 +53,7 @@ namespace FPVDroneModClient.Components.Drone
         public override void OnPilotExit(bool isDoneLocally = true)
         {
             base.OnPilotExit(isDoneLocally);
-            UsesDefiladeFlight = false;
+            UsesMouseAimFlight = false;
             ShowModel();
             // It drops as before, with its own drag.
             if (_prefabDrag >= 0f && RigidBody)
@@ -109,7 +109,7 @@ namespace FPVDroneModClient.Components.Drone
         {
             base.FixedUpdate();
 
-            if (UsesDefiladeFlight)
+            if (UsesMouseAimFlight)
             {
                 FlyStep();
                 return;
@@ -123,7 +123,7 @@ namespace FPVDroneModClient.Components.Drone
         {
             base.Update();
 
-            if (UsesDefiladeFlight)
+            if (UsesMouseAimFlight)
             {
                 FlyFrame();
                 return;
@@ -162,13 +162,13 @@ namespace FPVDroneModClient.Components.Drone
             BatteryDecayRateIdle = FPVDroneConfig.DroneBatteryDecayIdle.Value;
             BatteryDecayRateAccel = FPVDroneConfig.DroneBatteryDecayAccel.Value;
 
-            // Defilade flight: its numbers, and the prefab's drag kept for Original flight and for dropping.
+            // Mouse-aim flight: its numbers, and the prefab's drag kept for Original flight and for dropping.
             if (_prefabDrag < 0f)
             {
                 _prefabDrag = RigidBody.drag;
             }
             RigidBody.drag = _prefabDrag;
-            _flight = DefiladeFlightConfig.ToSettings();
+            _flight = FlightConfig.ToSettings();
         }
 
         public override void OnToggleArmed(bool newState)
@@ -176,7 +176,7 @@ namespace FPVDroneModClient.Components.Drone
             HudController.SetArmedTextVisible(newState);
         }
 
-        // Taking control in Defilade flight: aim where the drone faces, a little down.
+        // Taking control in mouse-aim flight: aim where the drone faces, a little down.
         private void StartFlight()
         {
             try
@@ -312,7 +312,7 @@ namespace FPVDroneModClient.Components.Drone
         {
             _flightFailed = true;
             Thrust = 0f;
-            Plugin.Logger?.LogError($"Defilade flight stopped after an error; the drone will fall. {ex}");
+            Plugin.Logger?.LogError($"Mouse-aim flight stopped after an error; the drone will fall. {ex}");
         }
     }
 }

@@ -1,7 +1,7 @@
 namespace FPVDroneModClient.Flight
 {
-    // The numbers behind Defilade flight (docs/defilade-flight.md). The defaults are Defilade's own tuning;
-    // DefiladeFlightConfig fills them from the F12 settings.
+    // The numbers behind mouse-aim flight (docs/mouse-aim-flight.md). The defaults are the design's tuning;
+    // FlightConfig fills them from the F12 settings.
     public sealed class FlightSettings
     {
         public float CruiseSpeed = 19f;       // m/s with W

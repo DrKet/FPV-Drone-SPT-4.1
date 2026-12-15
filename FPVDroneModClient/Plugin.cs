@@ -40,8 +40,8 @@ namespace FPVDroneModClient
             ReconDroneConfig.Bind(3, Category.ReconDrone, Config);
             ReconBindsConfig.Bind(4, Category.ReconBinds, Config);
             PostProcessConfig.Bind(5, Category.PP, Config);
-            DefiladeFlightConfig.Bind(6, Category.Flight, Config);
-            DefiladeFlightConfig.BindKeys(7, Category.FlightBinds, Config);
+            FlightConfig.Bind(6, Category.Flight, Config);
+            FlightConfig.BindKeys(7, Category.FlightBinds, Config);
 
             AssetHelper.LoadBundles();
             AssetHelper.LoadAssets();

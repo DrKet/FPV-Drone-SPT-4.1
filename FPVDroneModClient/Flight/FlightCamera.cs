@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace FPVDroneModClient.Flight
 {
-    // The pilot's view in Defilade flight: follows the aim, leans into sideways moves and turns, dips when
+    // The pilot's view in mouse-aim flight: follows the aim, leans into sideways moves and turns, dips when
     // speeding up, and shakes. Updated once per frame from where CameraPos is.
     public sealed class FlightCamera
     {
