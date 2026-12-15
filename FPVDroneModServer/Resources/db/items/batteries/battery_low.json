@@ -1,0 +1,53 @@
+{
+    "69ca5a1a614396c9669b5ce2": {
+        "itemTplToClone": "5d0377ce86f774186372f689",
+        "parentId": "69c932c7a7d59932499b5cde",
+        "handbookParentId": "5b47574386f77428ca22b2ed",
+        "overrideProperties": {
+            "ExaminedByDefault": false,
+            "Prefab": {
+                "path": "assets/content/items/batteries/battery_low.bundle",
+                "rcid": ""
+            },
+            "Height": 1,
+            "Width": 2,
+            "Weight": 0.870,
+            "MaxResource": 50,
+            "Capacity": 5000,
+            "ShortName": "Battery",
+            "BackgroundColor": "black",
+            "Slots": [],
+            "InsuranceDisabled": true,
+            "AlwaysAvailableForInsurance": false
+        },
+        "locales": {
+            "en": {
+                "name": "Lithium-polymer battery",
+                "shortName": "Battery",
+                "description": "A compact lithium-polymer battery pack used in the creation of electrical devices. Lightweight and easy to swap, but drains fast under continuous load."
+            }
+        },
+        "ModdableItemWhitelist": [],
+        "ModdableItemBlacklist": [],
+        "fleaPriceRoubles": 68544,
+        "handbookPriceRoubles": 22252,
+        "addtoTraders": false,
+        "traders": {},
+        "addtoBots": false,
+        "addtostaticlootcontainer": false,
+        "StaticLootContainers": [
+            {
+                "ContainerName": "LOOTCONTAINER_AIRDROP_WEAPON_CRATE",
+                "Probability": 5000
+            },
+            {
+                "ContainerName": "LOOTCONTAINER_WOODEN_CRATE",
+                "Probability": 20
+            }
+        ],
+        "masteries": false,
+        "masterySections": [],
+        "addweaponpreset": false,
+        "weaponpresets": []
+    }
+}

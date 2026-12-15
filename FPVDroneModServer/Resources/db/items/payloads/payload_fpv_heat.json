@@ -1,0 +1,66 @@
+{
+    "69670b8085bfdbf31ec06bb8": {
+        "itemTplToClone": "5d70e500a4b9364de70d38ce",
+        "parentId": "69669ea64847b58fd5393f71",
+        "handbookParentId": "5b47574386f77428ca22b345",
+        "overrideProperties": {
+            "ExaminedByDefault": false,
+            "Prefab": {
+                "path": "assets/content/items/payloads/payload_heat.bundle",
+                "rcid": ""
+            },
+            "Height": 1,
+            "Width": 2,
+            "Weight": 2.2,
+            "ShortName": "HEAT",
+            "BackgroundColor": "black",
+            "Damage": 300,
+            "MaxExplosionDistance": 5,
+            "MinExplosionDistance": 2,
+            "MinFragmentsCount": 3,
+            "MaxFragmentsCount": 6,
+            "ExplosionStrength": 100,
+            "IsAntiTank": true,
+            "Slots": [],
+            "InsuranceDisabled": true,
+            "AlwaysAvailableForInsurance": false,
+            "casingSounds": "rifle556",
+            "Caliber": "CaliberPayload",
+            "ExplosionType": "Grenade_new",
+            "AmmoLifeTimeSec": 40,
+            "AmmoTooltipClass": "HighExplosive",
+            "HasGrenaderComponent": true,
+            "ItemSound": "generic",
+            "CanSellOnRagfair": false
+        },
+        "locales": {
+            "en": {
+                "name": "Explosive payload (HEAT)",
+                "shortName": "Payload",
+                "description": "An improvised payload using an RPG-7 high-explosive anti-tank (HEAT) warhead, which is triggered upon contact with a surface. Fairly ineffective against infantry unless directly impacted. Must be manually armed in flight."
+            }
+        },
+        "ModdableItemWhitelist": [],
+        "ModdableItemBlacklist": [],
+        "fleaPriceRoubles": 1502935,
+        "handbookPriceRoubles": 304233,
+        "addtoTraders": false,
+        "traders": {},
+        "addtoBots": false,
+        "addtostaticlootcontainer": false,
+        "StaticLootContainers": [
+            {
+                "ContainerName": "LOOTCONTAINER_AIRDROP_WEAPON_CRATE",
+                "Probability": 3000
+            },
+            {
+                "ContainerName": "LOOTCONTAINER_WOODEN_CRATE",
+                "Probability": 20
+            }
+        ],
+        "masteries": false,
+        "masterySections": [],
+        "addweaponpreset": false,
+        "weaponpresets": []
+    }
+}
