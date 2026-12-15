@@ -37,6 +37,7 @@ namespace FPVDroneModClient.Patches
 
             if (droneController)
             {
+                bool wasCurrent = droneController == DroneHelper.CurrentController;
                 if (droneController == DroneHelper.CurrentController)
                 {
                     DroneHelper.CurrentController = null;
@@ -44,6 +45,11 @@ namespace FPVDroneModClient.Patches
 
                 droneController.IsInInventory = true;
                 droneController.WasJustDropped = false;
+
+                if (wasCurrent)
+                {
+                    DroneHelper.PairNext();
+                }
             }
         }
     }

@@ -239,6 +239,7 @@ namespace FPVDroneModClient.Components.Base
             {
                 DroneHelper.CurrentController = null;
                 DroneHelper.ControlDrone(false);
+                DroneHelper.PairNext();
             }
 
             BotDroneListener.RemoveDrone(this);

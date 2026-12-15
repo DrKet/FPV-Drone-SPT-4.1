@@ -48,6 +48,11 @@ namespace FPVDroneModClient.Patches
                 
                 // force get references
                 droneController.GetReferences();
+
+                if (player.IsYourPlayer)
+                {
+                    DroneHelper.PairDropped(droneController);
+                }
             }
         }
     }

@@ -7,9 +7,11 @@ using EFT.Interactive;
 using EFT.InventoryLogic;
 using EFT.UI;
 using FPVDroneModClient.Components;
+using FPVDroneModClient.Config;
 using FPVDroneModClient.Enum;
 using FPVDroneModClient.Globals;
 using FPVDroneModClient.Items;
+using System;
 using System.Collections.Generic;
 using FPVDroneModClient.Components.Base;
 using FPVDroneModClient.Components.Drone;
@@ -187,7 +189,9 @@ namespace FPVDroneModClient.Helpers
                 return false;
             }
 
-            if (currentHelmet == null || currentHelmet.StringTemplateId != ItemIds.HeadsetTemplateId)
+            // The goggles are only needed with Require FPV Goggles on (off by default in George's dev copy).
+            if (GeneralConfig.RequireGoggles?.Value != false
+                && (currentHelmet == null || currentHelmet.StringTemplateId != ItemIds.HeadsetTemplateId))
             {
                 failReason = EDronePilotFailReason.NoHelmet;
                 return false;
@@ -234,6 +238,75 @@ namespace FPVDroneModClient.Helpers
                 CurrentController = controller;
                 SelectedControllers.Add(controller);
             }
+        }
+
+        // Pairing without Use (George's dev copy, 2026-12-15, docs/pairing-and-goggles.md): a drone you drop is yours at once.
+        public static void PairDropped(BaseDroneController controller)
+        {
+            try
+            {
+                if (GeneralConfig.PairDroppedDrones?.Value != true || !controller)
+                {
+                    return;
+                }
+
+                Pair(controller);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Logger?.LogError($"Could not pair the dropped drone; press Use on it. {ex}");
+            }
+        }
+
+        // Your drone is gone: the last one you picked or dropped that is still out takes over.
+        public static void PairNext()
+        {
+            try
+            {
+                if (GeneralConfig.PairDroppedDrones?.Value != true || CurrentController)
+                {
+                    return;
+                }
+
+                // Not while the raid ends: the game puts every drone away then.
+                if (!Singleton<GameWorld>.Instantiated)
+                {
+                    return;
+                }
+
+                Player localPlayer = InstanceHelper.LocalPlayer;
+                if (localPlayer == null || !localPlayer.HealthController.IsAlive)
+                {
+                    return;
+                }
+
+                BaseDroneController next = DronePairing.PickNext(SelectedControllers, CanTakeOver);
+                if (next)
+                {
+                    Pair(next);
+                }
+            }
+            catch (Exception ex)
+            {
+                Plugin.Logger?.LogError($"Could not pair your next drone; press Use on it. {ex}");
+            }
+        }
+
+        // Like Use, keeping each drone once in the list so the order is who was picked last.
+        private static void Pair(BaseDroneController controller)
+        {
+            SelectedControllers.RemoveAll(selected => selected == controller);
+            UseDrone(controller);
+        }
+
+        private static bool CanTakeOver(BaseDroneController controller)
+        {
+            return controller
+                && controller.gameObject.activeInHierarchy
+                && !controller.IsInInventory
+                && !controller.IsAboutToBeDestroyed
+                && controller.Owner != null
+                && controller.Owner.IsYourPlayer;
         }
 
         public static void FlipDrone(BaseDroneController controller)

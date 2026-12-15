@@ -5,6 +5,7 @@ static class Program
         AimChecks.Run();
         ModelChecks.Run();
         CameraChecks.Run();
+        PairingChecks.Run();
         return Check.Finish();
     }
 }

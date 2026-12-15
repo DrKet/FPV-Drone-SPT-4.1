@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\FPVDroneModClient\Flight\*.cs" Link="Flight\%(Filename)%(Extension)" />
+    <Compile Include="..\..\FPVDroneModClient\Helpers\DronePairing.cs" Link="Helpers\DronePairing.cs" />
     <Reference Include="UnityEngine.CoreModule">
       <HintPath>$(SptPath)\EscapeFromTarkov_Data\Managed\UnityEngine.CoreModule.dll</HintPath>
     </Reference>
