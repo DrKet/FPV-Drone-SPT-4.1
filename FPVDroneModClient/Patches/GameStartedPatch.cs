@@ -28,6 +28,9 @@ namespace FPVDroneModClient.Patches
 
             __instance.gameObject.AddComponent<DroneCullingManager>();
 
+            // Jamming (Senezh docs/jammer.md). Nothing created one before, so jammers never ran.
+            __instance.gameObject.AddComponent<ElectronicWarfareManager>();
+
             DroneHelper.SelectedControllers = [];
             
             InstanceHelper.CreateHudCamera();

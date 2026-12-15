@@ -1,4 +1,5 @@
 using FPVDroneModClient.Components.Base;
+using FPVDroneModClient.Helpers;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -7,16 +8,22 @@ namespace FPVDroneModClient.Components.Jamming
     public class ElectronicWarfareManager : MonoBehaviour
     {
         public static ElectronicWarfareManager Instance;
-        
-        public HashSet<ElectronicWarfareController> Controllers = [];
-        public HashSet<BaseDroneController> DronesInJammers = [];
 
+        public HashSet<ElectronicWarfareController> Controllers = [];
+
+        // One per raid (GameStartedPatch). A jammer that woke before it registers here.
         private void Awake()
         {
-            if (Instance == null)
+            Instance = this;
+            foreach (ElectronicWarfareController ewc in FindObjectsOfType<ElectronicWarfareController>())
             {
-                Instance = this;
+                Controllers.Add(ewc);
             }
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
         }
 
         public void AddController(ElectronicWarfareController controller)
@@ -29,38 +36,24 @@ namespace FPVDroneModClient.Components.Jamming
             Controllers.Remove(controller);
         }
 
+        // Every drone starts each frame unjammed, so one that left every range, or whose jammer is gone, has its
+        // signal back (before, only drones in range were reset and the rest stayed jammed for good).
         private void Update()
         {
-            DronesInJammers.Clear();
-            
+            foreach (BaseDroneController dc in BotDroneListener.ActiveDrones)
+            {
+                if (dc && dc.SignalController) dc.SignalController.JammingStrength = 0f;
+            }
+
+            Controllers.RemoveWhere(ewc => !ewc);
             foreach (ElectronicWarfareController ewc in Controllers)
             {
                 foreach (BaseDroneController dc in ewc.DronesInRange)
                 {
-                    DronesInJammers.Add(dc);
-                }
-            }
-
-            foreach (BaseDroneController dc in DronesInJammers)
-            {
-                dc.SignalController.JammingStrength = 0f;
-            }
-
-            foreach (ElectronicWarfareController ewc in Controllers)
-            {
-                foreach (BaseDroneController dc in ewc.DronesInRange)
-                {
-                    if (!dc) continue;
-
-                    float minRange = ewc.MinRange;
-                    float maxRange = ewc.MaxRange;
-                    
+                    if (!dc || !dc.SignalController) continue;
                     float dist = (dc.transform.position - ewc.transform.position).magnitude;
-                    float mult = (dist - minRange) / (maxRange - minRange);
-                    float jamMult =  1f - Mathf.Clamp01(mult);
-
-                    dc.SignalController.JammingStrength += jamMult;
-                }    
+                    dc.SignalController.JammingStrength += JammingRule.Strength(dist, ewc.MinRange, ewc.MaxRange);
+                }
             }
         }
     }

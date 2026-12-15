@@ -10,6 +10,7 @@
     <Compile Include="..\..\FPVDroneModClient\Flight\*.cs" Link="Flight\%(Filename)%(Extension)" />
     <Compile Include="..\..\FPVDroneModClient\Helpers\DronePairing.cs" Link="Helpers\DronePairing.cs" />
     <Compile Include="..\..\FPVDroneModClient\Helpers\ContactRule.cs" Link="Helpers\ContactRule.cs" />
+    <Compile Include="..\..\FPVDroneModClient\Helpers\JammingRule.cs" Link="Helpers\JammingRule.cs" />
     <Reference Include="UnityEngine.CoreModule">
       <HintPath>$(SptPath)\EscapeFromTarkov_Data\Managed\UnityEngine.CoreModule.dll</HintPath>
     </Reference>

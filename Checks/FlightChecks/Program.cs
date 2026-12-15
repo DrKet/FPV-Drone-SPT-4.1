@@ -7,6 +7,7 @@ static class Program
         CameraChecks.Run();
         PairingChecks.Run();
         ContactChecks.Run();
+        JammingChecks.Run();
         return Check.Finish();
     }
 }

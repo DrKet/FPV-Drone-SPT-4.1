@@ -12,7 +12,7 @@ namespace FPVDroneModClient.Components.Jamming
         public float MinRange = 10f;
 
         private float _timeSinceLastCheck = 0f;
-        private Collider[] _colliders = new Collider[16];
+        private Collider[] _colliders = new Collider[64];
         private readonly float _timeBetweenChecks = 0.1f;
 
         private void Update()
@@ -55,12 +55,12 @@ namespace FPVDroneModClient.Components.Jamming
 
         private void Awake()
         {
-            ElectronicWarfareManager.Instance?.AddController(this);
+            if (ElectronicWarfareManager.Instance) ElectronicWarfareManager.Instance.AddController(this);
         }
 
         private void OnDestroy()
         {
-            ElectronicWarfareManager.Instance?.RemoveController(this);
+            if (ElectronicWarfareManager.Instance) ElectronicWarfareManager.Instance.RemoveController(this);
         }
     }
 }
