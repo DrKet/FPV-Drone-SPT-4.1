@@ -22,6 +22,12 @@ static class JammingChecks
         Check.That("jamming: the manager picks up jammers that woke before it", manager.Contains("FindObjectsOfType<ElectronicWarfareController>"));
         Check.That("jamming: a jammer registers only with a live manager", controller.Contains("if (ElectronicWarfareManager.Instance)"));
         Check.That("jamming: a manager every raid", started.Contains("AddComponent<ElectronicWarfareManager>()"));
+        // George, 2026-12-16 (Lighthouse): an FPV drone flew into a signaller with no static, no cut-out and no dud. The
+        // jammer searched with OverlapSphereNonAlloc, passing a layer number as a layer mask, into 64 slots.
+        Check.That("jammer: finds drones in the raid's drone list", controller.Contains("BotDroneListener.ActiveDrones"));
+        Check.That("jammer: no physics search", !controller.Contains("OverlapSphere") && !controller.Contains("DeadbodyLayer"));
+        Check.That("jammer: logs the first time it reaches a drone", controller.Contains("A jammer reaches a drone"));
+        Check.That("jammer: a spared drone isn't logged", controller.IndexOf("Spared.Contains(") >= 0 && controller.IndexOf("Spared.Contains(") < controller.IndexOf("A jammer reaches a drone"));
 
         // A drone that loses its signal carries a dud from then on (George, 2026-12-15: a jammed drone diving at the
         // signaller still killed him, its bomb going off where it hit the ground).
