@@ -13,8 +13,8 @@ namespace FPVDroneModClient.Bots
     public static class BotPilot
     {
         // A player's own drone plays at full volume only within 1 m; a bot's drone overhead would be silent. Full volume
-        // within this distance (m), fading out to the max (m) (George, 2026-12-15).
-        private const float BotSoundMinDistance = 20f;
+        // within this distance (m), fading out to the max (m) (George, 2026-12-15; 20 m sounded too close at 50 m up).
+        private const float BotSoundMinDistance = 5f;
         private const float BotSoundMaxDistance = 250f;
 
         // The recon drone this player dropped that is out in the world, or null.
