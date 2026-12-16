@@ -32,6 +32,11 @@ static class JammingChecks
         Check.That("dud: a dud can't be armed again", payload.Contains("public void MakeDud()") && payload.Contains("if (IsDud)"));
         Check.That("dud: a shot drone with a dud just breaks", drone.Contains("payload && !payload.IsDud"));
         Check.That("dud: losing the signal makes the payload a dud", drone.Contains("SignalController.OnSignalLost += OnSignalLostDud;") && drone.Contains("MakeDud()"));
+        // George, 2026-12-15: a jammed drone picked up after the fight could never be armed again, and jittered.
+        Check.That("dud: cleared when a pilot takes the drone with signal", payload.Contains("public void ClearDud()") && drone.Contains("SignalController.HasSignal && Detonatable is BasePayloadController relaunched") && drone.Contains("relaunched.ClearDud()"));
+        Check.That("signal lost: one handler, not one more each time a pilot takes over", !drone.Contains("OnSignalLost += () =>") && drone.Contains("SignalController.OnSignalLost -= OnSignalLostDropControl;"));
+        Check.That("signal lost: only the drone being flown drops control", drone.Contains("DroneHelper.CurrentController == this"));
+        Check.That("pilot enter: logs signal, jamming, dud and handlers", drone.Contains("A pilot takes a drone: signal"));
 
         // Senezh docs/recon-drone.md: a bot can fly a recon drone, and a jammer can spare its own squad's drone.
         string pilot = File.Exists(Src + "Bots/BotPilot.cs") ? File.ReadAllText(Src + "Bots/BotPilot.cs") : "";

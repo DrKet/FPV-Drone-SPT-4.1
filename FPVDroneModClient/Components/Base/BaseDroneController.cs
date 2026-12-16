@@ -174,7 +174,9 @@ namespace FPVDroneModClient.Components.Base
 
             if (SignalController)
             {
-                SignalController.OnSignalLost += () => DroneHelper.ControlDrone(false);
+                // Before, a new lambda was added each time a pilot took the drone and none was ever removed.
+                SignalController.OnSignalLost -= OnSignalLostDropControl;
+                SignalController.OnSignalLost += OnSignalLostDropControl;
                 SignalController.OnSignalLost -= OnSignalLostDud;
                 SignalController.OnSignalLost += OnSignalLostDud;
             }
@@ -182,6 +184,12 @@ namespace FPVDroneModClient.Components.Base
 
         // A drone that loses its signal carries a dud from then on (Senezh docs/jammer.md, George 2026-12-15): a jammed
         // drone keeps flying on its momentum, and its bomb used to go off wherever it hit.
+        // Only the drone being flown drops its pilot's control.
+        private void OnSignalLostDropControl()
+        {
+            if (DroneHelper.CurrentController == this) DroneHelper.ControlDrone(false);
+        }
+
         private void OnSignalLostDud()
         {
             if (Detonatable is BasePayloadController payload) payload.MakeDud();
@@ -192,6 +200,17 @@ namespace FPVDroneModClient.Components.Base
         public virtual void OnPilotEnter(bool isDoneLocally = true)
         {
             GetReferences();
+
+            if (SignalController && SignalController.HasSignal && Detonatable is BasePayloadController relaunched)
+            {
+                relaunched.ClearDud();
+            }
+
+            if (isDoneLocally && SignalController)
+            {
+                Plugin.Logger?.LogInfo($"A pilot takes a drone: signal {SignalController.SignalStrength:F2}, jamming {SignalController.JammingStrength:F2}, "
+                    + $"dud {(Detonatable is BasePayloadController p && p.IsDud)}, signal-lost handlers {SignalController.OnSignalLost?.GetInvocationList().Length ?? 0}");
+            }
             
             Canvas hudCanvas = HudController.GetComponent<Canvas>();
 

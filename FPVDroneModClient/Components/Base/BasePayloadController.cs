@@ -42,6 +42,15 @@ namespace FPVDroneModClient.Components.Base
             Plugin.Logger?.LogInfo("A drone lost its signal: its payload is a dud");
         }
 
+        // A pilot took the drone again with its signal back (George, 2026-12-15: a jammed drone picked up after the
+        // fight could never be armed again). It can be armed again; it stays disarmed until the pilot arms it.
+        public void ClearDud()
+        {
+            if (!IsDud) return;
+            IsDud = false;
+            Plugin.Logger?.LogInfo("A pilot took a dud drone with its signal back: it can be armed again");
+        }
+
         private void Awake()
         {
             BallisticCollider = GetComponentInChildren<BallisticCollider>();
