@@ -1,4 +1,5 @@
 using EFT;
+using EFT.InventoryLogic;
 using FPVDroneModClient.Components;
 using FPVDroneModClient.Components.Base;
 using FPVDroneModClient.Components.Drone;
@@ -163,6 +164,14 @@ namespace FPVDroneModClient.Bots
             {
                 ewc.Spared.Add(dc);
             }
+        }
+
+        // A fresh copy of a drone item (drone, payload and battery) dropped at the bot's feet, like a drone a player
+        // drops. For a bot whose supply is unlimited (Senezh's operator in test mode): there is no need for the copy
+        // to be in a backpack. Returns the new drone, or null.
+        public static Component DropFresh(IPlayer pilot, Item source)
+        {
+            return BotSupply.DropFresh(pilot, source);
         }
 
         private static void Quiet(DroneSoundController sound)

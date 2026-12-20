@@ -35,6 +35,11 @@ battery, makes its sound (full volume within 5 m, heard to 250 m) and takes dama
   `Climb` from the height above ground, easing off near the ground).
 - `Release(drone)` — back to no order, so `Steer` can fly the recon drone by hand again.
 - `State(drone)` — `"None"`, `"FlyTo"`, `"Land"`, `"Hover"` or `"Attack:<phase>"` for reading a raid.
+- `DropFresh(pilot, droneItem)` — drops a fresh copy of a drone item at the bot's feet (`BotSupply.cs`): a new
+  `DroneItem` built from the source's templates with its payload and battery, thrown with `GameWorld.ThrowItem`, so
+  the mod's own `DropItemPatch` gives it to the pilot like a drone a player drops. For a bot with an unlimited
+  supply (Senezh's operator in test mode): the copy never has to sit in a backpack. Returns the new drone or null;
+  its own try/catch.
 
 `Steer(drone, climb, forward, side, turn)` is unchanged: the caller supplies the recon drone's sticks every tick (the
 Senezh signaller's recon drone still does this). `TakeControl` now takes either drone type, and `FindDropped` returns
@@ -58,13 +63,15 @@ with `FlyTo` gets the same flight the signaller's drone has.
 
 ## Checks
 
-`Checks/FlightChecks/BotAiChecks.cs` (70 checks): the recon stick/climb cases; strike phases, goals, inputs, arm and
+`Checks/FlightChecks/BotAiChecks.cs` (74 checks): the recon stick/climb cases; strike phases, goals, inputs, arm and
 airburst distances, the timeout; aim yaw/pitch and their limits; landing push; and source checks that `BotPilot`,
-the autopilot and `FPVDroneController` still do all of the above. Run: `dotnet run -c Release` in
-`Checks/FlightChecks` (181 checks in all with the rest).
+`BotSupply`, the autopilot and `FPVDroneController` still do all of the above. Run: `dotnet run -c Release` in
+`Checks/FlightChecks` (185 checks in all with the rest).
 
 ## Not yet seen in a raid
 
 - The strike drone's flight (takeoff under cover, cruise height, the dive, arming and going off) has only pure-rule
   and source checks. Tune the numbers in `AutopilotRules` after the first raids.
+- `DropFresh` (the fresh copy for an unlimited supply) is built from the drone's own item templates and dropped
+  through the game's own `ThrowItem`; it has not been run in a raid yet.
 - The recon drone does not use `FlyTo` yet: the Senezh signaller still computes its sticks with `Steer`.

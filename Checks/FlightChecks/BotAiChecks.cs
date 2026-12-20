@@ -86,6 +86,12 @@ static class BotAiChecks
         Check.That("bot pilot: an FPV drone flies on its own mouse-aim bot flight", pilot.Contains("fpv.OnPilotEnter(false)") && pilot.Contains("fpv.BotHold()"));
         Check.That("bot pilot: every bot drone gets the autopilot", pilot.Contains("AddComponent<BotDroneAutopilot>()") && pilot.Contains("autopilot.Bind(drone as BaseDroneController)"));
         Check.That("bot pilot: attack is the strike drone's", pilot.Contains("!(drone is FPVDroneController)"));
+        Check.That("bot pilot: DropFresh drops a fresh copy of a drone item", pilot.Contains("DropFresh(IPlayer pilot, Item source)") && pilot.Contains("BotSupply.DropFresh(pilot, source)"));
+
+        string supply = File.ReadAllText(Src + "Bots/BotSupply.cs");
+        Check.That("bot supply: the copy is built from the drone's own templates", supply.Contains("new DroneItem(NewId(), template)") && supply.Contains("new PayloadItem(NewId(), payloadTemplate)") && supply.Contains("new BatteryItem(NewId(), batteryTemplate)"));
+        Check.That("bot supply: dropped with the game's own ThrowItem", supply.Contains("Singleton<GameWorld>.Instance.ThrowItem(copy, pilot, null)"));
+        Check.That("bot supply: its own try/catch", supply.Contains("catch (Exception ex)") && supply.Contains("Could not drop a fresh drone"));
 
         string autopilot = File.ReadAllText(Src + "Bots/BotDroneAutopilot.cs");
         Check.That("autopilot: flies both drone types", autopilot.Contains("_drone is ReconDroneController recon") && autopilot.Contains("_drone is FPVDroneController fpv"));
