@@ -14,6 +14,11 @@ namespace FPVDroneModClient.Config
         public static ConfigEntry<bool> RequireGoggles;
         public static ConfigEntry<bool> PairDroppedDrones;
 
+        // George's dev copy, 2026-12-20: through-walls drone silhouettes, like DevTools' chams for bots.
+        public static ConfigEntry<bool> OutlineDrones;
+        public static ConfigEntry<string> OutlineDroneColor;
+        public static ConfigEntry<string> OutlineBotDroneColor;
+
         public static void Bind(int order, string category, ConfigFile cfg)
         {
             string formatted = Category.Format(order, category);
@@ -48,6 +53,21 @@ namespace FPVDroneModClient.Config
                     "On: a drone you drop becomes your drone at once, and when your drone is gone, the last one you picked or dropped that is still out takes over. "
                     + "Use on a drone still switches to it. Off: only Use picks a drone, as in the original mod.", null,
                     new ConfigurationManagerAttributes { Order = 950 }
+                )
+            );
+            OutlineDrones = cfg.Bind(formatted, "Show Drone Outlines", false,
+                new ConfigDescription("Dev aid: draws every deployed drone - yours and the bots' - as a solid silhouette through walls, like Dev Tools' chams for bots.", null,
+                    new ConfigurationManagerAttributes { Order = 940 }
+                )
+            );
+            OutlineDroneColor = cfg.Bind(formatted, "Drone Outline Color (yours)", "#33E0FF",
+                new ConfigDescription("Hex colour of your drones' outlines.", null,
+                    new ConfigurationManagerAttributes { Order = 935 }
+                )
+            );
+            OutlineBotDroneColor = cfg.Bind(formatted, "Drone Outline Color (others)", "#FF5A2A",
+                new ConfigDescription("Hex colour of other pilots' drone outlines (a Senezh drone operator's strike drone, in co-op another player's).", null,
+                    new ConfigurationManagerAttributes { Order = 930 }
                 )
             );
         }

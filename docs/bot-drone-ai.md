@@ -73,7 +73,7 @@ with `FlyTo` gets the same flight the signaller's drone has.
 `Checks/FlightChecks/BotAiChecks.cs` (80 checks): the recon stick/climb cases; strike phases, goals, inputs, arm and
 airburst distances, the timeout; aim yaw/pitch and their limits; landing push; and source checks that `BotPilot`,
 `BotSupply`, the autopilot and `FPVDroneController` still do all of the above. Run: `dotnet run -c Release` in
-`Checks/FlightChecks` (191 checks in all with the rest).
+`Checks/FlightChecks` (198 checks in all with the rest (7 of them the drone outline dev aid, docs/drone-outline.md)).
 
 ## Not yet seen in a raid
 

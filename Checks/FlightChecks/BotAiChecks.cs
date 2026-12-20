@@ -124,5 +124,16 @@ static class BotAiChecks
         Check.That("fpv bot flight: a bot sees the drone's own model (nothing hidden)", start >= 0 && steer > start && !controller.Substring(start, steer - start).Contains("HideModel"));
         Check.That("fpv bot flight: leaves bot mode when the pilot exits", controller.Contains("IsBotPiloted = false;"));
         Check.That("fpv bot flight: the landing reads the height above ground", controller.Contains("public float HeightNow => _height;"));
+
+        // ---- Dev aid: drone outlines through walls (Components/DroneOutline.cs) ----
+        string outline = File.ReadAllText(Src + "Components/DroneOutline.cs");
+        Check.That("drone outline: the same through-walls silhouette recipe as DevTools' chams", outline.Contains("Hidden/Internal-Colored") && outline.Contains("SetInt(\"_ZTest\", 8)") && outline.Contains("SetInt(\"_ZWrite\", 0)") && outline.Contains("renderQueue = 4000"));
+        Check.That("drone outline: walks every active drone, skips ones in a pack or going off", outline.Contains("BotDroneListener.ActiveDrones") && outline.Contains("dc.IsInInventory") && outline.Contains("dc.IsAboutToBeDestroyed"));
+        Check.That("drone outline: your drones and other pilots' get their own colour", outline.Contains("ReferenceEquals(dc.Owner, local) ? OwnMat() : OtherMat()"));
+        Check.That("drone outline: originals are put back when off or the drone is gone", outline.Contains("skin.Rend.sharedMaterials = skin.Orig") && outline.Contains("if (!GeneralConfig.OutlineDrones.Value)"));
+        Check.That("drone outline: own meshes only, no particles or trails", outline.Contains("!(rend is MeshRenderer) && !(rend is SkinnedMeshRenderer)"));
+        Check.That("drone outline: started with the raid, its own try/catch", File.ReadAllText(Src + "Patches/GameStartedPatch.cs").Contains("AddComponent<DroneOutline>()") && outline.Contains("Drone outlines stopped"));
+        string general = File.ReadAllText(Src + "Config/GeneralConfig.cs");
+        Check.That("drone outline: F12 toggle and colours, off by default", general.Contains("\"Show Drone Outlines\", false") && general.Contains("\"Drone Outline Color (yours)\", \"#33E0FF\"") && general.Contains("\"Drone Outline Color (others)\", \"#FF5A2A\""));
     }
 }

@@ -31,6 +31,9 @@ namespace FPVDroneModClient.Patches
             // Jamming (Senezh docs/jammer.md). Nothing created one before, so jammers never ran.
             __instance.gameObject.AddComponent<ElectronicWarfareManager>();
 
+            // Dev aid: drone silhouettes through walls (F12: Show Drone Outlines).
+            __instance.gameObject.AddComponent<DroneOutline>();
+
             DroneHelper.SelectedControllers = [];
             
             InstanceHelper.CreateHudCamera();

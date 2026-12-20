@@ -35,6 +35,12 @@ official release; for the original, use the link above.
   faction mod (not public yet) uses this for its recon drone and its drone operator's strike drones.
 - A bot's drone can be heard: full volume within 5 m, fading out to 250 m.
 
+**Dev aid: drone outlines** (F12, `0. General` → `Show Drone Outlines`)
+- Every deployed drone — yours and the bots' (a Senezh operator's strike drone) — is drawn as a solid
+  silhouette through walls, the same chams recipe Dev Tools uses for bots. Yours are cyan (`#33E0FF`),
+  everyone else's orange (`#FF5A2A`); both colours are configurable. Drones in a pack are not outlined,
+  and with the toggle off the original materials go back exactly. See `docs/drone-outline.md`.
+
 Design notes for each change are in `docs/`. The flight math has its own checks in `Checks/FlightChecks`.
 
 ## Requirements
