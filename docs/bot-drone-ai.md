@@ -21,13 +21,20 @@ battery, makes its sound (full volume within 5 m, heard to 250 m) and takes dama
 `BotPilot.TakeControl(drone)` starts the drone for a bot and adds the autopilot. Then one order at a time:
 
 - `Attack(drone, target)` — **FPV strike drone only** (new). Call it again with a new point to follow a moving
-  target. Phases from `AutopilotRules`:
-  1. **Takeoff**: climbs straight up (`Climb = 1`) to 30 m above the higher of the launch point and the target.
-  2. **Cruise**: flies the mouse-aim flight model (`Forward = 1`) to the point 30 m above the target.
-  3. **Dive**: within 20 m (flat) of the target, aims the nose at the target and boosts (`Forward = 1, Boost`).
-     A contact payload is armed once within 30 m; an airburst (`TriggerPayload`) is set off within 2.5 m.
+  target. Phases from `AutopilotRules` (changed 2026-12-19 after the first raid, George):
+  1. **Takeoff**: climbs out **toward the target** at a 25 degree nose-up aim (`Forward = 1`; the aim does the
+     climbing), so it is moving toward the target from the first second. The cruise height is picked at random for
+     each attack between `StrikeCruiseMin` 15 m and `StrikeCruiseMax` 30 m above the higher of launch and target.
+     A target already within dive range skips straight to the dive.
+  2. **Cruise**: level at the cruise height toward the point **short of the target**, `DiveDistance` =
+     height x 1.5 (kept 25 to 60 m) from it — not to a point above the target.
+  3. **Dive**: the dive starts `DiveDistance` out (25 to 45 m for the 15 to 30 m heights), aiming the nose down at
+     the target (about a 32 degree dive). Boost is only switched on within 20 m (`StrikeBoostDistance`), so the
+     drone does not overshoot while it turns down. A contact payload is armed once within 30 m; an airburst
+     (`TriggerPayload`) is set off within 2.5 m.
   4. **Done**: after 90 s the attack is given up and the drone holds where it is.
-  The drone keeps the mouse-aim model's wind and speed limits; the dive is a straight ram, not a steer.
+  The drone keeps the mouse-aim model's wind and speed limits (the 0.42 s response and 30 m/s^2 cap are why the
+  dive has to start well out); the dive is a straight ram, not a steer.
 - `FlyTo(drone, point, turn)` — either type: fly to a point and hold there (recon: the stick rules below; FPV:
   aim at the point and fly forward until within 2 m, then hover).
 - `Hover(drone)` — either type: hold position (FPV level hover; recon zeros the sticks and holds its height).
@@ -63,10 +70,10 @@ with `FlyTo` gets the same flight the signaller's drone has.
 
 ## Checks
 
-`Checks/FlightChecks/BotAiChecks.cs` (74 checks): the recon stick/climb cases; strike phases, goals, inputs, arm and
+`Checks/FlightChecks/BotAiChecks.cs` (80 checks): the recon stick/climb cases; strike phases, goals, inputs, arm and
 airburst distances, the timeout; aim yaw/pitch and their limits; landing push; and source checks that `BotPilot`,
 `BotSupply`, the autopilot and `FPVDroneController` still do all of the above. Run: `dotnet run -c Release` in
-`Checks/FlightChecks` (185 checks in all with the rest).
+`Checks/FlightChecks` (191 checks in all with the rest).
 
 ## Not yet seen in a raid
 

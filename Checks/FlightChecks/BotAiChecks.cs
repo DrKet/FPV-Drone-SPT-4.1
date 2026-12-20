@@ -27,30 +27,41 @@ static class BotAiChecks
         Check.That("recon bot ai: sinking fast holds", AutopilotRules.ReconClimb(-20f, -4f) == 0f);
         Check.That("recon bot ai: close holds", AutopilotRules.ReconClimb(0.5f, 0f) == 0f);
 
-        // ---- Strike drone: takeoff, cruise, dive ----
+        // ---- Strike drone: climbs out toward the target with a varying height, dives early ----
         var launch = new Vector3(0, 0, 0);
         var target = new Vector3(100, 0, 80);
-        Check.That("strike: starts with takeoff", AutopilotRules.NextPhase(P.None, launch, launch, target, 0f) == P.Takeoff);
-        Check.That("strike: cruise altitude 30 m over launch or target", Near(AutopilotRules.CruiseAltitude(launch, target), 30f));
-        Check.That("strike: a target uphill raises the cruise altitude", Near(AutopilotRules.CruiseAltitude(launch, new Vector3(100, 40, 80)), 70f));
-        Check.That("strike: still climbing below the cruise height", AutopilotRules.NextPhase(P.Takeoff, launch, new Vector3(0, 20, 0), target, 3f) == P.Takeoff);
-        Check.That("strike: cruise starts at the cruise height", AutopilotRules.NextPhase(P.Takeoff, launch, new Vector3(0, 28.6f, 0), target, 4f) == P.Cruise);
-        Check.That("strike: takeoff heads straight up", AutopilotRules.StrikeGoal(P.Takeoff, launch, new Vector3(0, 10, 0), target) == new Vector3(0, 30, 0));
-        Check.That("strike: cruise heads for the point above the target", AutopilotRules.StrikeGoal(P.Cruise, launch, new Vector3(10, 30, 10), target) == new Vector3(100, 30, 80));
-        Check.That("strike: stays in cruise 21 m (flat) out", AutopilotRules.NextPhase(P.Cruise, launch, new Vector3(100, 30, 59), target, 8f) == P.Cruise);
-        Check.That("strike: dive starts 20 m (flat) out", AutopilotRules.NextPhase(P.Cruise, launch, new Vector3(100, 30, 65), target, 8f) == P.Dive);
-        Check.That("strike: the dive aims at the target itself", AutopilotRules.StrikeGoal(P.Dive, launch, new Vector3(100, 30, 65), target) == target);
-        Check.That("strike: the timeout ends the attack", AutopilotRules.NextPhase(P.Dive, launch, new Vector3(100, 30, 65), target, AutopilotRules.StrikeTimeoutSeconds) == P.Done);
-        Check.That("strike: not before the timeout", AutopilotRules.NextPhase(P.Dive, launch, new Vector3(100, 30, 65), target, AutopilotRules.StrikeTimeoutSeconds - 0.1f) == P.Dive);
-        Check.That("strike: done stays done", AutopilotRules.NextPhase(P.Done, launch, new Vector3(100, 30, 65), target, 1f) == P.Done);
+        const float H = 20f; // a cruise height in the 15..30 range
+        Check.That("strike: cruise heights vary from launch to launch (15 to 30 m)", AutopilotRules.StrikeCruiseMin == 15f && AutopilotRules.StrikeCruiseMax == 30f);
+        Check.That("strike: starts with takeoff", AutopilotRules.NextPhase(P.None, launch, launch, target, 0f, H) == P.Takeoff);
+        Check.That("strike: cruise altitude is the height over launch or target", Near(AutopilotRules.CruiseAltitude(launch, target, H), 20f) && Near(AutopilotRules.CruiseAltitude(launch, new Vector3(100, 40, 80), H), 60f));
+        Check.That("strike: the dive distance scales with the height (1.5x), kept 25 to 60 m", Near(AutopilotRules.DiveDistance(20f), 30f) && Near(AutopilotRules.DiveDistance(15f), 25f) && Near(AutopilotRules.DiveDistance(30f), 45f) && Near(AutopilotRules.DiveDistance(80f), 60f));
+        var takeoffAim = AutopilotRules.StrikeAim(P.Takeoff, launch, launch, target, H);
+        Check.That("strike: takeoff aims toward the target while it climbs", Near(AutopilotRules.AimPitch(takeoffAim), AutopilotRules.StrikeClimbPitchDegrees * Mathf.Deg2Rad) && Near(AutopilotRules.AimYaw(takeoffAim), Mathf.Atan2(100f, 80f)));
+        Check.That("strike: takeoff heads at the target, not straight up", takeoffAim.x > 0.1f && takeoffAim.z > 0.1f && takeoffAim.y > 0.1f && takeoffAim.y < 0.9f);
+        Check.That("strike: still climbing below the cruise height", AutopilotRules.NextPhase(P.Takeoff, launch, new Vector3(15, 10, 12), target, 1f, H) == P.Takeoff);
+        Check.That("strike: cruise starts at the cruise height", AutopilotRules.NextPhase(P.Takeoff, launch, new Vector3(40, 18.6f, 32), target, 2f, H) == P.Cruise);
+        Check.That("strike: a target already in dive range goes straight to the dive", AutopilotRules.NextPhase(P.Takeoff, launch, new Vector3(5, 2, 4), new Vector3(20, 0, 0), 0.5f, H) == P.Dive);
+        var flatToTarget = AutopilotRules.FlatDirection(launch, target);
+        var cruiseGoal = AutopilotRules.StrikeGoal(P.Cruise, launch, new Vector3(20, 18, 16), target, H);
+        Check.That("strike: cruise heads for the point at the cruise height, short of the target", (cruiseGoal - new Vector3(100f - flatToTarget.x * 30f, 20f, 80f - flatToTarget.z * 30f)).magnitude < 1e-3f);
+        Check.That("strike: the cruise point is the dive distance from the target", Near(AutopilotRules.FlatDistance(cruiseGoal, target), 30f));
+        Check.That("strike: stays in cruise just outside the dive distance", AutopilotRules.NextPhase(P.Cruise, launch, new Vector3(100, 20, 80) - flatToTarget * 31f, target, 5f, H) == P.Cruise);
+        Check.That("strike: the dive starts the dive distance out", AutopilotRules.NextPhase(P.Cruise, launch, new Vector3(100, 20, 80) - flatToTarget * 29f, target, 5f, H) == P.Dive);
+        var divePos = new Vector3(100, 20, 80) - flatToTarget * 30f;
+        Check.That("strike: the dive aims down at the target (about -34 degrees from 20 m up, 30 m out)", Near(AutopilotRules.AimPitch(AutopilotRules.StrikeAim(P.Dive, launch, divePos, target, H)), Mathf.Atan2(-20f, 30f)) && AutopilotRules.StrikeGoal(P.Dive, launch, divePos, target, H) == target);
+        Check.That("strike: the timeout ends the attack", AutopilotRules.NextPhase(P.Dive, launch, divePos, target, AutopilotRules.StrikeTimeoutSeconds, H) == P.Done);
+        Check.That("strike: not before the timeout", AutopilotRules.NextPhase(P.Dive, launch, divePos, target, AutopilotRules.StrikeTimeoutSeconds - 0.1f, H) == P.Dive);
+        Check.That("strike: done stays done", AutopilotRules.NextPhase(P.Done, launch, divePos, target, 1f, H) == P.Done);
 
-        var takeoff = AutopilotRules.StrikeInput(P.Takeoff);
-        Check.That("strike input: takeoff climbs, no forward", takeoff.Climb == 1f && takeoff.Forward == 0f && !takeoff.Boost);
-        var cruise = AutopilotRules.StrikeInput(P.Cruise);
+        var takeoff = AutopilotRules.StrikeInput(P.Takeoff, 50f);
+        Check.That("strike input: takeoff holds forward, no boost (the aim does the climbing)", takeoff.Forward == 1f && !takeoff.Boost && takeoff.Climb == 0f);
+        var cruise = AutopilotRules.StrikeInput(P.Cruise, 50f);
         Check.That("strike input: cruise forward, no boost", cruise.Forward == 1f && !cruise.Boost && cruise.Climb == 0f);
-        var dive = AutopilotRules.StrikeInput(P.Dive);
-        Check.That("strike input: dive forward and boost", dive.Forward == 1f && dive.Boost && dive.Climb == 0f);
-        var done = AutopilotRules.StrikeInput(P.Done);
+        var dive = AutopilotRules.StrikeInput(P.Dive, 25f);
+        Check.That("strike input: dive forward, no boost far out", dive.Forward == 1f && !dive.Boost && dive.Climb == 0f);
+        var diveClose = AutopilotRules.StrikeInput(P.Dive, 15f);
+        Check.That("strike input: boost only close to the target", diveClose.Forward == 1f && diveClose.Boost);
+        var done = AutopilotRules.StrikeInput(P.Done, 5f);
         Check.That("strike input: done is no input", done.Forward == 0f && !done.Boost && done.Climb == 0f);
 
         Check.That("strike: contact payload armed on the way in, once", AutopilotRules.ShouldArm(false, P.Dive, 30f) && !AutopilotRules.ShouldArm(true, P.Dive, 30f));
@@ -97,6 +108,7 @@ static class BotAiChecks
         Check.That("autopilot: flies both drone types", autopilot.Contains("_drone is ReconDroneController recon") && autopilot.Contains("_drone is FPVDroneController fpv"));
         Check.That("autopilot: its own try/catch, logged once", autopilot.Contains("catch (Exception ex)") && autopilot.Contains("Bot drone autopilot stopped"));
         Check.That("autopilot: strike follows the rules", autopilot.Contains("AutopilotRules.NextPhase(") && autopilot.Contains("AutopilotRules.StrikeInput(") && autopilot.Contains("AutopilotRules.ShouldArm(") && autopilot.Contains("AutopilotRules.ShouldDetonateAirburst("));
+        Check.That("autopilot: the cruise height is picked at random per attack, and the aim comes from the rules", autopilot.Contains("UnityEngine.Random.Range(AutopilotRules.StrikeCruiseMin, AutopilotRules.StrikeCruiseMax)") && autopilot.Contains("AutopilotRules.StrikeAim("));
         Check.That("autopilot: recon steers by the rules", autopilot.Contains("AutopilotRules.ReconStick(") && autopilot.Contains("AutopilotRules.ReconClimb("));
         Check.That("autopilot: sets off a trigger payload with ToggleArmed", autopilot.Contains("airburst.ToggleArmed()"));
         Check.That("autopilot: never arms a dud", autopilot.Contains("!payload.IsDud"));

@@ -31,6 +31,7 @@ namespace FPVDroneModClient.Bots
         private bool _hasLaunch;
         private float _startedAt;
         private AutopilotRules.StrikePhase _phase = AutopilotRules.StrikePhase.None;
+        private float _cruiseHeight = (AutopilotRules.StrikeCruiseMin + AutopilotRules.StrikeCruiseMax) * 0.5f;
         private bool _armed;
         private bool _failed;
 
@@ -70,8 +71,12 @@ namespace FPVDroneModClient.Bots
                     _launch = _drone != null ? _drone.transform.position : transform.position;
                     _armed = false;
                 }
-                if (_phase == AutopilotRules.StrikePhase.Done)
+                if (_phase == AutopilotRules.StrikePhase.Done || _phase == AutopilotRules.StrikePhase.None)
+                {
                     _phase = AutopilotRules.StrikePhase.None;
+                    // Cruise height varies from launch to launch (George, 2026-12-19).
+                    _cruiseHeight = UnityEngine.Random.Range(AutopilotRules.StrikeCruiseMin, AutopilotRules.StrikeCruiseMax);
+                }
                 _startedAt = Time.time;
                 StartOrder(Order.Attack);
             }
@@ -194,17 +199,17 @@ namespace FPVDroneModClient.Bots
 
             // Attack.
             var elapsed = Time.time - _startedAt;
-            _phase = AutopilotRules.NextPhase(_phase, _launch, at, _point, elapsed);
+            _phase = AutopilotRules.NextPhase(_phase, _launch, at, _point, elapsed, _cruiseHeight);
             if (_phase == AutopilotRules.StrikePhase.Done)
             {
                 fpv.BotHold();
                 return;
             }
 
-            var goal = AutopilotRules.StrikeGoal(_phase, _launch, at, _point);
-            Aim(fpv, at, goal, AutopilotRules.StrikeInput(_phase));
-
             var distance = Vector3.Distance(at, _point);
+            var aim = AutopilotRules.StrikeAim(_phase, _launch, at, _point, _cruiseHeight);
+            fpv.BotSteer(AutopilotRules.StrikeInput(_phase, distance), AutopilotRules.AimYaw(aim), AutopilotRules.AimPitch(aim));
+
             if (fpv.Armable is TriggerPayload airburst)
             {
                 if (AutopilotRules.ShouldDetonateAirburst(_phase, distance))
