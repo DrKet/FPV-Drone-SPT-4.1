@@ -8,6 +8,7 @@ static class Program
         PairingChecks.Run();
         ContactChecks.Run();
         JammingChecks.Run();
+        BotAiChecks.Run();
         return Check.Finish();
     }
 }

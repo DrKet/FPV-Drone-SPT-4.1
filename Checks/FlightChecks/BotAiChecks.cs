@@ -1,0 +1,110 @@
+using System.IO;
+using FPVDroneModClient.Bots;
+using FPVDroneModClient.Flight;
+using UnityEngine;
+using P = FPVDroneModClient.Bots.AutopilotRules.StrikePhase;
+
+// Bot drone AI (docs/bot-drone-ai.md): the pure rules, and that the drone mod's bot pilot really drives both drone types.
+static class BotAiChecks
+{
+    const string Src = @"E:/SPT ALL/SPT MOD Dev/Dev/SPTFPVDroneMod/FPVDroneModClient/";
+
+    static bool Near(float a, float b) => Mathf.Abs(a - b) < 1e-4f;
+
+    public static void Run()
+    {
+        // ---- Recon drone: the sticks, as Senezh's recon drone flies them ----
+        var stick = AutopilotRules.ReconStick(new Vector3(0, 0, 30), Vector3.zero, 0f);
+        Check.That("recon bot ai: a point ahead means forward, no side", stick.y > 0.5f && Mathf.Abs(stick.x) < 1e-3f);
+        stick = AutopilotRules.ReconStick(new Vector3(0, 0, 30), Vector3.zero, 90f);
+        Check.That("recon bot ai: facing east, a point north means left", stick.x < -0.5f && Mathf.Abs(stick.y) < 1e-3f);
+        stick = AutopilotRules.ReconStick(Vector3.zero, new Vector3(0, 0, 6), 0f);
+        Check.That("recon bot ai: on the point but moving, it brakes", stick.y < 0f);
+        Check.That("recon bot ai: stick never past full", Mathf.Abs(AutopilotRules.ReconStick(new Vector3(0, 0, 500), Vector3.zero, 0f).y) <= 1f);
+        Check.That("recon bot ai: tall climb, far below", AutopilotRules.ReconClimb(20f, 0f) == 1f);
+        Check.That("recon bot ai: rising fast stops pushing", AutopilotRules.ReconClimb(20f, 5f) == 0f);
+        Check.That("recon bot ai: far above sinks", AutopilotRules.ReconClimb(-20f, 0f) == -1f);
+        Check.That("recon bot ai: sinking fast holds", AutopilotRules.ReconClimb(-20f, -4f) == 0f);
+        Check.That("recon bot ai: close holds", AutopilotRules.ReconClimb(0.5f, 0f) == 0f);
+
+        // ---- Strike drone: takeoff, cruise, dive ----
+        var launch = new Vector3(0, 0, 0);
+        var target = new Vector3(100, 0, 80);
+        Check.That("strike: starts with takeoff", AutopilotRules.NextPhase(P.None, launch, launch, target, 0f) == P.Takeoff);
+        Check.That("strike: cruise altitude 30 m over launch or target", Near(AutopilotRules.CruiseAltitude(launch, target), 30f));
+        Check.That("strike: a target uphill raises the cruise altitude", Near(AutopilotRules.CruiseAltitude(launch, new Vector3(100, 40, 80)), 70f));
+        Check.That("strike: still climbing below the cruise height", AutopilotRules.NextPhase(P.Takeoff, launch, new Vector3(0, 20, 0), target, 3f) == P.Takeoff);
+        Check.That("strike: cruise starts at the cruise height", AutopilotRules.NextPhase(P.Takeoff, launch, new Vector3(0, 28.6f, 0), target, 4f) == P.Cruise);
+        Check.That("strike: takeoff heads straight up", AutopilotRules.StrikeGoal(P.Takeoff, launch, new Vector3(0, 10, 0), target) == new Vector3(0, 30, 0));
+        Check.That("strike: cruise heads for the point above the target", AutopilotRules.StrikeGoal(P.Cruise, launch, new Vector3(10, 30, 10), target) == new Vector3(100, 30, 80));
+        Check.That("strike: stays in cruise 21 m (flat) out", AutopilotRules.NextPhase(P.Cruise, launch, new Vector3(100, 30, 59), target, 8f) == P.Cruise);
+        Check.That("strike: dive starts 20 m (flat) out", AutopilotRules.NextPhase(P.Cruise, launch, new Vector3(100, 30, 65), target, 8f) == P.Dive);
+        Check.That("strike: the dive aims at the target itself", AutopilotRules.StrikeGoal(P.Dive, launch, new Vector3(100, 30, 65), target) == target);
+        Check.That("strike: the timeout ends the attack", AutopilotRules.NextPhase(P.Dive, launch, new Vector3(100, 30, 65), target, AutopilotRules.StrikeTimeoutSeconds) == P.Done);
+        Check.That("strike: not before the timeout", AutopilotRules.NextPhase(P.Dive, launch, new Vector3(100, 30, 65), target, AutopilotRules.StrikeTimeoutSeconds - 0.1f) == P.Dive);
+        Check.That("strike: done stays done", AutopilotRules.NextPhase(P.Done, launch, new Vector3(100, 30, 65), target, 1f) == P.Done);
+
+        var takeoff = AutopilotRules.StrikeInput(P.Takeoff);
+        Check.That("strike input: takeoff climbs, no forward", takeoff.Climb == 1f && takeoff.Forward == 0f && !takeoff.Boost);
+        var cruise = AutopilotRules.StrikeInput(P.Cruise);
+        Check.That("strike input: cruise forward, no boost", cruise.Forward == 1f && !cruise.Boost && cruise.Climb == 0f);
+        var dive = AutopilotRules.StrikeInput(P.Dive);
+        Check.That("strike input: dive forward and boost", dive.Forward == 1f && dive.Boost && dive.Climb == 0f);
+        var done = AutopilotRules.StrikeInput(P.Done);
+        Check.That("strike input: done is no input", done.Forward == 0f && !done.Boost && done.Climb == 0f);
+
+        Check.That("strike: contact payload armed on the way in, once", AutopilotRules.ShouldArm(false, P.Dive, 30f) && !AutopilotRules.ShouldArm(true, P.Dive, 30f));
+        Check.That("strike: too far to arm", !AutopilotRules.ShouldArm(false, P.Dive, 31f));
+        Check.That("strike: never armed in cruise", !AutopilotRules.ShouldArm(false, P.Cruise, 10f));
+        Check.That("strike: airburst goes off close to the target", AutopilotRules.ShouldDetonateAirburst(P.Dive, 2.5f));
+        Check.That("strike: airburst not 3 m out", !AutopilotRules.ShouldDetonateAirburst(P.Dive, 3f));
+        Check.That("strike: airburst never in cruise", !AutopilotRules.ShouldDetonateAirburst(P.Cruise, 1f));
+
+        Check.That("aim: +x is yaw 90 degrees", Near(AutopilotRules.AimYaw(Vector3.right), Mathf.PI / 2f));
+        Check.That("aim: +z is yaw 0", Near(AutopilotRules.AimYaw(Vector3.forward), 0f));
+        Check.That("aim: straight up is clamped to the pitch limit", Near(AutopilotRules.AimPitch(Vector3.up), FlightAim.PitchMax));
+        Check.That("aim: straight down is clamped to the pitch limit", Near(AutopilotRules.AimPitch(Vector3.down), FlightAim.PitchMin));
+        Check.That("aim: level is pitch 0", Near(AutopilotRules.AimPitch(Vector3.right), 0f));
+        Check.That("aim: direction between two points", (AutopilotRules.Direction(new Vector3(0, 0, 0), new Vector3(0, 0, 5)) - Vector3.forward).magnitude < 1e-5f);
+        Check.That("aim: no distance is forward", AutopilotRules.Direction(Vector3.zero, Vector3.zero) == Vector3.forward);
+
+        Check.That("land: on the ground no push", AutopilotRules.LandClimb(0.1f) == 0f);
+        Check.That("land: eases off near the ground", Near(AutopilotRules.LandClimb(1f), -0.25f));
+        Check.That("land: full push from 4 m up", AutopilotRules.LandClimb(4f) == -1f);
+
+        // ---- The drone mod's side: BotPilot drives both drone types ----
+        string pilot = File.ReadAllText(Src + "Bots/BotPilot.cs");
+        foreach (string member in new[] { "FlyTo(Component drone, Vector3 point, float turn)", "Attack(Component drone, Vector3 target)",
+                     "Land(Component drone)", "Hover(Component drone)", "Release(Component drone)", "State(Component drone)",
+                     "FindDropped(IPlayer pilot)", "TakeControl(Component drone)",
+                     "Steer(Component drone, float climb, float forward, float side, float turn)" })
+        {
+            Check.That("bot pilot api: " + member, pilot.Contains("public static") && pilot.Contains(member));
+        }
+        Check.That("bot pilot: finds either drone type", !pilot.Contains("dc is ReconDroneController &&") && pilot.Contains("!dc.IsInInventory"));
+        Check.That("bot pilot: takes an FPV drone as well as a recon drone", pilot.Contains("drone is ReconDroneController recon") && pilot.Contains("drone is FPVDroneController fpv"));
+        Check.That("bot pilot: an FPV drone flies on its own mouse-aim bot flight", pilot.Contains("fpv.OnPilotEnter(false)") && pilot.Contains("fpv.BotHold()"));
+        Check.That("bot pilot: every bot drone gets the autopilot", pilot.Contains("AddComponent<BotDroneAutopilot>()") && pilot.Contains("autopilot.Bind(drone as BaseDroneController)"));
+        Check.That("bot pilot: attack is the strike drone's", pilot.Contains("!(drone is FPVDroneController)"));
+
+        string autopilot = File.ReadAllText(Src + "Bots/BotDroneAutopilot.cs");
+        Check.That("autopilot: flies both drone types", autopilot.Contains("_drone is ReconDroneController recon") && autopilot.Contains("_drone is FPVDroneController fpv"));
+        Check.That("autopilot: its own try/catch, logged once", autopilot.Contains("catch (Exception ex)") && autopilot.Contains("Bot drone autopilot stopped"));
+        Check.That("autopilot: strike follows the rules", autopilot.Contains("AutopilotRules.NextPhase(") && autopilot.Contains("AutopilotRules.StrikeInput(") && autopilot.Contains("AutopilotRules.ShouldArm(") && autopilot.Contains("AutopilotRules.ShouldDetonateAirburst("));
+        Check.That("autopilot: recon steers by the rules", autopilot.Contains("AutopilotRules.ReconStick(") && autopilot.Contains("AutopilotRules.ReconClimb("));
+        Check.That("autopilot: sets off a trigger payload with ToggleArmed", autopilot.Contains("airburst.ToggleArmed()"));
+        Check.That("autopilot: never arms a dud", autopilot.Contains("!payload.IsDud"));
+        Check.That("autopilot: reports its state", autopilot.Contains("StateName") && autopilot.Contains("\"Attack:\""));
+
+        string controller = File.ReadAllText(Src + "Components/Drone/FPVDroneController.cs");
+        Check.That("fpv bot flight: a bot takes the mouse-aim flight model", controller.Contains("IsBotPiloted") && controller.Contains("StartBotFlight()") && controller.Contains("UsesMouseAimFlight = isDoneLocally ? FlightConfig.FlightMode.Value == EFlightMode.MouseAim : true"));
+        Check.That("fpv bot flight: BotSteer and BotHold", controller.Contains("public void BotSteer(FlightInput input, float aimYaw, float aimPitch)") && controller.Contains("public void BotHold()"));
+        Check.That("fpv bot flight: the bot's input is not read from the player's keys", controller.Contains("if (_flightFailed || IsBotPiloted) return;"));
+        Check.That("fpv bot flight: no camera for a bot", controller.Contains("HasFlightCamera => UsesMouseAimFlight && !IsBotPiloted"));
+        int start = controller.IndexOf("private void StartBotFlight()");
+        int steer = controller.IndexOf("public void BotSteer(");
+        Check.That("fpv bot flight: a bot sees the drone's own model (nothing hidden)", start >= 0 && steer > start && !controller.Substring(start, steer - start).Contains("HideModel"));
+        Check.That("fpv bot flight: leaves bot mode when the pilot exits", controller.Contains("IsBotPiloted = false;"));
+        Check.That("fpv bot flight: the landing reads the height above ground", controller.Contains("public float HeightNow => _height;"));
+    }
+}

@@ -15,10 +15,17 @@ namespace FPVDroneModClient.Components.Drone
         public bool IsArmed { get; set; }
 
         // Mouse-aim flight (George's dev copy, 2026-12-15, docs/mouse-aim-flight.md). True while the local pilot
-        // flies this drone with Flight Mode = MouseAim.
+        // flies this drone with Flight Mode = MouseAim, and for a bot-flown drone (docs/bot-drone-ai.md).
         public bool UsesMouseAimFlight { get; private set; }
-        public bool HasFlightCamera => UsesMouseAimFlight && !_flightFailed;
+        public bool HasFlightCamera => UsesMouseAimFlight && !IsBotPiloted && !_flightFailed;
         public Quaternion FlightCameraRotation => _camera.Rotation;
+
+        // True while a bot flies this drone (the drone mod's BotDroneAutopilot, through its mouse-aim flight model).
+        // A bot gets no camera and no hidden model: the drone looks the same to everyone.
+        public bool IsBotPiloted { get; private set; }
+
+        // Height (m) of the body above the ground from the last physics step, for the bot's landing.
+        public float HeightNow => _height;
 
         private FlightSettings _flight = new FlightSettings();
         private readonly FlightAim _aim = new FlightAim();
@@ -43,10 +50,14 @@ namespace FPVDroneModClient.Components.Drone
             HudController.CustomizedText.enableWordWrapping = FPVDroneConfig.CustomizedTextWrapping.Value;
             HudController.SetCustomizedText(FPVDroneConfig.CustomizedText.Value);
 
-            UsesMouseAimFlight = isDoneLocally && FlightConfig.FlightMode.Value == EFlightMode.MouseAim;
+            // A bot-flown drone always flies with the mouse-aim model; the player's Flight Mode setting is his own.
+            UsesMouseAimFlight = isDoneLocally ? FlightConfig.FlightMode.Value == EFlightMode.MouseAim : true;
             if (UsesMouseAimFlight)
             {
-                StartFlight();
+                if (isDoneLocally)
+                    StartFlight();
+                else
+                    StartBotFlight();
             }
         }
 
@@ -54,6 +65,7 @@ namespace FPVDroneModClient.Components.Drone
         {
             base.OnPilotExit(isDoneLocally);
             UsesMouseAimFlight = false;
+            IsBotPiloted = false;
             ShowModel();
             // It drops as before, with its own drag.
             if (_prefabDrag >= 0f && RigidBody)
@@ -201,10 +213,52 @@ namespace FPVDroneModClient.Components.Drone
             }
         }
 
-        // Each frame: read the input once, move the aim and the camera.
+        // Taking control as a bot: the flight model, with the aim starting where the drone faces, no camera and no
+        // hidden model. BotDroneAutopilot sets the input and the aim with BotSteer from here on.
+        private void StartBotFlight()
+        {
+            try
+            {
+                _flightFailed = false;
+                _input = default;
+                _height = 999f;
+                RigidBody.drag = 0f; // the flying does its own slowing down
+                Vector3 forward = transform.forward;
+                _bodyHeading = Mathf.Atan2(forward.x, forward.z);
+                _aim.Reset(_bodyHeading);
+                _windPhase = new Vector3(
+                    UnityEngine.Random.Range(0f, 2f * Mathf.PI),
+                    UnityEngine.Random.Range(0f, 2f * Mathf.PI),
+                    UnityEngine.Random.Range(0f, 2f * Mathf.PI));
+                IsBotPiloted = true;
+            }
+            catch (Exception ex)
+            {
+                FailFlight(ex);
+            }
+        }
+
+        // A bot's stick and aim for the next physics step, in the mouse-aim flight model the player flies.
+        public void BotSteer(FlightInput input, float aimYaw, float aimPitch)
+        {
+            if (!IsBotPiloted) return;
+            _input = input;
+            _aim.Yaw = FlightMath.WrapPi(aimYaw);
+            _aim.Pitch = Mathf.Clamp(aimPitch, FlightAim.PitchMin, FlightAim.PitchMax);
+        }
+
+        // Hover on the spot: no stick, level aim.
+        public void BotHold()
+        {
+            if (!IsBotPiloted) return;
+            _input = default;
+            _aim.Pitch = 0f;
+        }
+
+        // Each frame: read the input once, move the aim and the camera. A bot's autopilot sets the input itself.
         private void FlyFrame()
         {
-            if (_flightFailed) return;
+            if (_flightFailed || IsBotPiloted) return;
             try
             {
                 float dt = Time.deltaTime;

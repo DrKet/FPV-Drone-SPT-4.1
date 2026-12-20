@@ -29,8 +29,10 @@ official release; for the original, use the link above.
   again.
 
 **For other mods**
-- A bot can fly a recon drone (`Bots/BotPilot.cs`), and a jammer can spare its own squad's drones. The
-  Senezh faction mod (not public yet) uses this for its recon drone.
+- A bot can fly either drone (`Bots/BotPilot.cs`, `Bots/BotDroneAutopilot.cs`, `docs/bot-drone-ai.md`): the
+  recon drone on sticks or `FlyTo`/`Hover`/`Land`, and the FPV strike drone with the mouse-aim flight model
+  (`Attack`: takeoff, cruise, dive, arm the payload). A jammer can spare its own squad's drones. The Senezh
+  faction mod (not public yet) uses this for its recon drone and its drone operator's strike drones.
 - A bot's drone can be heard: full volume within 5 m, fading out to 250 m.
 
 Design notes for each change are in `docs/`. The flight math has its own checks in `Checks/FlightChecks`.

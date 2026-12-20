@@ -54,7 +54,7 @@ static class JammingChecks
             Check.That("bot pilot: " + member, pilot.Contains("public static") && pilot.Contains(member));
         }
         Check.That("bot pilot: takes control without the player's camera or keys", pilot.Contains("OnPilotEnter(false)"));
-        Check.That("bot pilot: only recon drones", pilot.Contains("is ReconDroneController"));
+        Check.That("bot pilot: the recon drone still takes the sticks", pilot.Contains("recon is ReconDroneController") || pilot.Contains("drone is ReconDroneController"));
         Check.That("jammer: has spared drones", controller.Contains("public readonly HashSet<BaseDroneController> Spared"));
         Check.That("jammer: skips spared drones", manager.Contains("ewc.Spared.Contains(dc)"));
         // George, 2026-12-15: a bot's recon drone 50 m up was silent (full volume only within 1 m). Heard from far off.

@@ -1,0 +1,70 @@
+# Bot drone AI (both drone types)
+
+Written 2026-12-19, when Senezh undropped its drone operator (Senezh `docs/drone-operator.md`). The drone mod now
+carries a small autopilot that can fly **either** drone for a bot: the recon drone and the FPV strike drone. Another
+mod asks for it through `FPVDroneModClient.Bots.BotPilot` by reflection; nothing has to reference this assembly.
+
+## What it is
+
+| File | Role |
+|---|---|
+| `Bots/AutopilotRules.cs` | Pure decisions, testable outside the game (`Checks/FlightChecks/BotAiChecks.cs`). |
+| `Bots/BotDroneAutopilot.cs` | A component on a bot-flown drone: turns an order into the pilot's inputs. |
+| `Bots/BotPilot.cs` | The public API other mods call, by reflection (`FindDropped`, `TakeControl`, `Attack`, ...). |
+| `Components/Drone/FPVDroneController.cs` | A bot pilot now gets the mouse-aim flight model (`IsBotPiloted`, `BotSteer`, `BotHold`). |
+
+A bot-flown drone has no camera, no HUD and no keys: `DroneInput` stays disabled. The drone itself flies, drains its
+battery, makes its sound (full volume within 5 m, heard to 250 m) and takes damage as always.
+
+## Orders
+
+`BotPilot.TakeControl(drone)` starts the drone for a bot and adds the autopilot. Then one order at a time:
+
+- `Attack(drone, target)` — **FPV strike drone only** (new). Call it again with a new point to follow a moving
+  target. Phases from `AutopilotRules`:
+  1. **Takeoff**: climbs straight up (`Climb = 1`) to 30 m above the higher of the launch point and the target.
+  2. **Cruise**: flies the mouse-aim flight model (`Forward = 1`) to the point 30 m above the target.
+  3. **Dive**: within 20 m (flat) of the target, aims the nose at the target and boosts (`Forward = 1, Boost`).
+     A contact payload is armed once within 30 m; an airburst (`TriggerPayload`) is set off within 2.5 m.
+  4. **Done**: after 90 s the attack is given up and the drone holds where it is.
+  The drone keeps the mouse-aim model's wind and speed limits; the dive is a straight ram, not a steer.
+- `FlyTo(drone, point, turn)` — either type: fly to a point and hold there (recon: the stick rules below; FPV:
+  aim at the point and fly forward until within 2 m, then hover).
+- `Hover(drone)` — either type: hold position (FPV level hover; recon zeros the sticks and holds its height).
+- `Land(drone)` — either type: go down and sit on the ground (recon: `AltitudeInput = -1` until grounded; FPV:
+  `Climb` from the height above ground, easing off near the ground).
+- `Release(drone)` — back to no order, so `Steer` can fly the recon drone by hand again.
+- `State(drone)` — `"None"`, `"FlyTo"`, `"Land"`, `"Hover"` or `"Attack:<phase>"` for reading a raid.
+
+`Steer(drone, climb, forward, side, turn)` is unchanged: the caller supplies the recon drone's sticks every tick (the
+Senezh signaller's recon drone still does this). `TakeControl` now takes either drone type, and `FindDropped` returns
+either type.
+
+## Recon drone rules (moved here from Senezh)
+
+`AutopilotRules.ReconStick` and `ReconClimb` are the same stick math the Senezh recon drone flew with
+(`Senezh.Drones.ReconRules.Stick`/`Climb`): wanted speed toward the point capped at 6 m/s, stick gain 0.25 per m/s
+of error, climb within a 1 m band, stop climbing at 4 m/s, stop sinking at 3 m/s. A mod that flies its recon drone
+with `FlyTo` gets the same flight the signaller's drone has.
+
+## FPV bot flight in `FPVDroneController`
+
+- `OnPilotEnter(false)` (a bot) always uses the mouse-aim flight model, whatever `6. Flight` is set to for the player.
+- `StartBotFlight()` initialises the flight like `StartFlight()` but leaves the model and the camera alone
+  (nothing hidden, no flight camera: `HasFlightCamera` is false for a bot).
+- `BotSteer(input, aimYaw, aimPitch)` sets the input and the aim for the next physics step; `BotHold()` zeroes the
+  input and levels the aim. `FlyFrame()` skips the player's input/camera read for a bot.
+- `HeightNow` exposes the ground distance from the last physics step, for landing.
+
+## Checks
+
+`Checks/FlightChecks/BotAiChecks.cs` (70 checks): the recon stick/climb cases; strike phases, goals, inputs, arm and
+airburst distances, the timeout; aim yaw/pitch and their limits; landing push; and source checks that `BotPilot`,
+the autopilot and `FPVDroneController` still do all of the above. Run: `dotnet run -c Release` in
+`Checks/FlightChecks` (181 checks in all with the rest).
+
+## Not yet seen in a raid
+
+- The strike drone's flight (takeoff under cover, cruise height, the dive, arming and going off) has only pure-rule
+  and source checks. Tune the numbers in `AutopilotRules` after the first raids.
+- The recon drone does not use `FlyTo` yet: the Senezh signaller still computes its sticks with `Steer`.

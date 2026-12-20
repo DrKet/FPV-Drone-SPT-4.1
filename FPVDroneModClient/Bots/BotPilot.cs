@@ -7,9 +7,15 @@ using UnityEngine;
 
 namespace FPVDroneModClient.Bots
 {
-    // Lets another mod's bot fly a recon drone (Senezh docs/recon-drone.md). Every member takes and returns plain types,
-    // so a mod can call it by reflection without referencing this assembly. The bot supplies the stick inputs the
-    // player's keys would; DroneInput stays disabled, so the keyboard never overwrites them.
+    // Lets another mod's bot fly a drone (Senezh docs/recon-drone.md and docs/drone-operator.md): both drone types, the
+    // recon drone and the FPV strike drone (docs/bot-drone-ai.md). Every member takes and returns plain types, so a mod
+    // can call it by reflection without referencing this assembly.
+    //
+    // Two ways to fly, one per drone at a time:
+    //   - Steer: the caller supplies the recon drone's stick inputs every tick (the Senezh recon drone does this).
+    //   - FlyTo, Attack, Land, Hover: the drone's BotDroneAutopilot flies it, for either drone type. Senezh's strike
+    //     drone uses Attack.
+    // The bot's drone has no player's camera or keys; DroneInput stays disabled, so the keyboard never overwrites it.
     public static class BotPilot
     {
         // A player's own drone plays at full volume only within 1 m; a bot's drone overhead would be silent. Full volume
@@ -17,13 +23,14 @@ namespace FPVDroneModClient.Bots
         private const float BotSoundMinDistance = 5f;
         private const float BotSoundMaxDistance = 250f;
 
-        // The recon drone this player dropped that is out in the world, or null.
+        // The drone this player dropped that is out in the world, or null. Either type: the signaller's recon drone,
+        // or the operator's strike drone.
         public static Component FindDropped(IPlayer pilot)
         {
             if (pilot == null) return null;
             foreach (BaseDroneController dc in BotDroneListener.ActiveDrones)
             {
-                if (dc && dc is ReconDroneController && !dc.IsInInventory && !dc.IsAboutToBeDestroyed
+                if (dc && !dc.IsInInventory && !dc.IsAboutToBeDestroyed
                     && dc.Owner != null && dc.Owner.ProfileId == pilot.ProfileId)
                 {
                     return dc;
@@ -33,22 +40,40 @@ namespace FPVDroneModClient.Bots
         }
 
         // Starts the motors for a bot: no camera, no HUD, the sound in the world. Signal from distance stays full.
+        // A recon drone takes the sticks; an FPV drone flies with the mouse-aim flight model (BotDroneAutopilot).
         public static bool TakeControl(Component drone)
         {
-            if (!(drone is ReconDroneController recon) || recon.IsAboutToBeDestroyed) return false;
-            recon.GetReferences();
-            recon.OnPilotEnter(false);
-            if (recon.DroneSoundController && recon.DroneSoundController.AudioSource)
+            if (drone == null) return false;
+
+            if (drone is ReconDroneController recon)
             {
-                recon.DroneSoundController.AudioSource.minDistance = BotSoundMinDistance;
-                recon.DroneSoundController.AudioSource.maxDistance = BotSoundMaxDistance;
+                if (recon.IsAboutToBeDestroyed) return false;
+                recon.GetReferences();
+                recon.OnPilotEnter(false);
+                Quiet(recon.DroneSoundController);
+                recon.SignalController.DistanceStrength = 1f;
+                Steer(recon, 0f, 0f, 0f, 0f);
+                Prepare(recon);
+                return true;
             }
-            recon.SignalController.DistanceStrength = 1f;
-            Steer(recon, 0f, 0f, 0f, 0f);
-            return true;
+
+            if (drone is FPVDroneController fpv)
+            {
+                if (fpv.IsAboutToBeDestroyed) return false;
+                fpv.GetReferences();
+                fpv.OnPilotEnter(false);
+                Quiet(fpv.DroneSoundController);
+                fpv.SignalController.DistanceStrength = 1f;
+                fpv.BotHold();
+                Prepare(fpv);
+                return true;
+            }
+
+            return false;
         }
 
-        // Each -1 to 1. Climb 0 holds the height (the recon drone's own stable hover).
+        // Each -1 to 1. Climb 0 holds the height (the recon drone's own stable hover). Writes the recon drone's
+        // sticks directly, for a caller that flies it itself.
         public static void Steer(Component drone, float climb, float forward, float side, float turn)
         {
             if (!(drone is ReconDroneController recon) || !recon.DroneInput) return;
@@ -56,6 +81,61 @@ namespace FPVDroneModClient.Bots
             recon.DroneInput.PitchInput = Mathf.Clamp(forward, -1f, 1f);
             recon.DroneInput.RollInput = Mathf.Clamp(side, -1f, 1f);
             recon.DroneInput.YawInput = Mathf.Clamp(turn, -1f, 1f);
+        }
+
+        // Fly to a point and hold there (either type). For the recon drone it climbs or sinks to the point's height and
+        // turns at the turn stick; for the FPV drone it flies toward the point and hovers on arrival.
+        public static bool FlyTo(Component drone, Vector3 point, float turn)
+        {
+            var autopilot = AutopilotOf(drone);
+            if (autopilot == null) return false;
+            autopilot.FlyTo(point, turn);
+            return true;
+        }
+
+        // Strike drone only: take off, cruise at the strike height, dive at the point, arm the payload on the way in
+        // (a contact payload goes off on the hit, an airburst within StrikeAirburstDistance). Call again with a new
+        // point to follow a moving target.
+        public static bool Attack(Component drone, Vector3 target)
+        {
+            var autopilot = AutopilotOf(drone);
+            if (autopilot == null || !(drone is FPVDroneController)) return false;
+            autopilot.Attack(target);
+            return true;
+        }
+
+        // Go down and sit on the ground.
+        public static bool Land(Component drone)
+        {
+            var autopilot = AutopilotOf(drone);
+            if (autopilot == null) return false;
+            autopilot.Land();
+            return true;
+        }
+
+        // Hold where it is (the FPV drone hovers level; the recon drone stops its sticks and holds its height).
+        public static bool Hover(Component drone)
+        {
+            var autopilot = AutopilotOf(drone);
+            if (autopilot == null) return false;
+            autopilot.Hover();
+            return true;
+        }
+
+        // Back to no autopilot order, so Steer can fly the recon drone directly again.
+        public static bool Release(Component drone)
+        {
+            var autopilot = AutopilotOf(drone);
+            if (autopilot == null) return false;
+            autopilot.Release();
+            return true;
+        }
+
+        // What the autopilot is doing: "None", "FlyTo", "Land", "Hover", or "Attack:<phase>" ("Attack:Takeoff").
+        public static string State(Component drone)
+        {
+            var autopilot = AutopilotOf(drone);
+            return autopilot != null ? autopilot.StateName : "";
         }
 
         public static float Battery(Component drone)
@@ -83,6 +163,30 @@ namespace FPVDroneModClient.Bots
             {
                 ewc.Spared.Add(dc);
             }
+        }
+
+        private static void Quiet(DroneSoundController sound)
+        {
+            if (sound && sound.AudioSource)
+            {
+                sound.AudioSource.minDistance = BotSoundMinDistance;
+                sound.AudioSource.maxDistance = BotSoundMaxDistance;
+            }
+        }
+
+        private static void Prepare(Component drone)
+        {
+            BotDroneAutopilot autopilot = drone.GetComponent<BotDroneAutopilot>();
+            if (autopilot == null)
+            {
+                autopilot = drone.gameObject.AddComponent<BotDroneAutopilot>();
+            }
+            autopilot.Bind(drone as BaseDroneController);
+        }
+
+        private static BotDroneAutopilot AutopilotOf(Component drone)
+        {
+            return drone ? drone.GetComponent<BotDroneAutopilot>() : null;
         }
     }
 }
