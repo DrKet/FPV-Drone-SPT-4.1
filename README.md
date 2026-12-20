@@ -31,10 +31,15 @@ official release; for the original, use the link above.
 **For other mods**
 - A bot can fly either drone (`Bots/BotPilot.cs`, `Bots/BotDroneAutopilot.cs`, `docs/bot-drone-ai.md`): the
   recon drone on sticks or `FlyTo`/`Hover`/`Land`, and the FPV strike drone with the mouse-aim flight model
-  (`Attack`: takeoff, cruise, dive, arm the payload). A jammer can spare its own squad's drones. The Senezh
-  faction mod (not public yet) uses this for its recon drone and its drone operator's strike drones.
+  (`Attack`: climb out toward the target, cruise at 15 to 30 m, dive from short of the target, arm the
+  payload). A jammer can spare its own squad's drones. The Senezh faction mod (not public yet) uses this for
+  its recon drone and its drone operator's strike drones.
+- A bot's strike drone doesn't get caught in trees after launch: it climbs out steeply (34 degrees, W and
+  Space), and if it stops moving while it should be flying it climbs 8 m straight out before carrying on. See
+  `docs/trees-and-hitbox.md`.
 - A bot's drone can be heard in 3D from where it is, and a little louder: full volume within 8 m, fading out
-  to 250 m. Only the local pilot's own drone plays in his ears (2D).
+  to 250 m. Only the local pilot's own drone plays in the pilot's ears (2D).
+- Drones are a little easier to hit: their hitboxes (body, battery and payload) are 1.35 times their size.
 - A shot FPV drone no longer explodes: the hit pops the game's own impact for the drone's material (sparks and
   the tink), the payload becomes a dud and the motors cut, and it falls. A shot recon drone pops the same burst
   and then drops (it used to just vanish).
