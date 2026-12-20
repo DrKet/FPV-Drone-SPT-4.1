@@ -35,6 +35,13 @@ namespace FPVDroneModClient.Bots
         private bool _armed;
         private bool _failed;
 
+        // Getting unstuck (George, 2026-12-20: caught on trees after launch).
+        private FlightInput _input;
+        private Vector3 _stuckAt;
+        private float _nextStuckCheck;
+        private float _unstickUntil;
+        private float _unstickTop;
+
         /// <summary>For reading a raid: the order and, for an attack, its phase ("Attack:Dive").</summary>
         public string StateName
         {
@@ -188,6 +195,10 @@ namespace FPVDroneModClient.Bots
                 return;
             }
 
+            // Stuck on a tree or a wall: climb straight out for a moment, then carry on with the order.
+            if (Unstick(fpv, at))
+                return;
+
             if (_order == Order.FlyTo)
             {
                 var toPoint = _point - at;
@@ -211,7 +222,9 @@ namespace FPVDroneModClient.Bots
 
             var distance = Vector3.Distance(at, _point);
             var aim = AutopilotRules.StrikeAim(_phase, _launch, at, _point, _cruiseHeight);
-            fpv.BotSteer(AutopilotRules.StrikeInput(_phase, distance), AutopilotRules.AimYaw(aim), AutopilotRules.AimPitch(aim));
+            _input = AutopilotRules.StrikeInput(_phase, distance);
+            _aimYaw = AutopilotRules.AimYaw(aim);
+            fpv.BotSteer(_input, _aimYaw, AutopilotRules.AimPitch(aim));
 
             if (fpv.Armable is TriggerPayload airburst)
             {
@@ -228,10 +241,44 @@ namespace FPVDroneModClient.Bots
             }
         }
 
-        private static void Aim(FPVDroneController fpv, Vector3 at, Vector3 goal, FlightInput input)
+        // Feeds the stuck check (every StuckSeconds) and, once stuck, steers straight up and forward at the nose-up
+        // limit with Space held until it has climbed UnstickClimb above where it stuck, or UnstickSeconds pass. True
+        // while the unstick is in charge of the drone.
+        private bool Unstick(FPVDroneController fpv, Vector3 at)
+        {
+            if (_unstickUntil > Time.time)
+            {
+                if (at.y < _unstickTop)
+                {
+                    fpv.BotSteer(AutopilotRules.UnstickInput, _aimYaw, AutopilotRules.UnstickPitch);
+                    return true;
+                }
+                _unstickUntil = 0f;
+            }
+
+            if (Time.time >= _nextStuckCheck)
+            {
+                var powered = !fpv.MotorCut && !fpv.IsAboutToBeDestroyed;
+                if (_nextStuckCheck > 0f && AutopilotRules.Stuck(_stuckAt, at, _input.Moving, powered, fpv.Grounded))
+                {
+                    _unstickUntil = Time.time + AutopilotRules.UnstickSeconds;
+                    _unstickTop = at.y + AutopilotRules.UnstickClimb;
+                    Plugin.Logger?.LogInfo($"Drone stuck at ({at.x:F1}, {at.y:F1}, {at.z:F1}): climbing out");
+                    fpv.BotSteer(AutopilotRules.UnstickInput, _aimYaw, AutopilotRules.UnstickPitch);
+                    return true;
+                }
+                _stuckAt = at;
+                _nextStuckCheck = Time.time + AutopilotRules.StuckSeconds;
+            }
+            return false;
+        }
+
+        private void Aim(FPVDroneController fpv, Vector3 at, Vector3 goal, FlightInput input)
         {
             var direction = AutopilotRules.Direction(at, goal);
-            fpv.BotSteer(input, AutopilotRules.AimYaw(direction), AutopilotRules.AimPitch(direction));
+            _input = input;
+            _aimYaw = AutopilotRules.AimYaw(direction);
+            fpv.BotSteer(input, _aimYaw, AutopilotRules.AimPitch(direction));
         }
 
         private void ZeroSticks()

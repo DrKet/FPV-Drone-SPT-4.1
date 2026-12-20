@@ -54,7 +54,7 @@ static class BotAiChecks
         Check.That("strike: done stays done", AutopilotRules.NextPhase(P.Done, launch, divePos, target, 1f, H) == P.Done);
 
         var takeoff = AutopilotRules.StrikeInput(P.Takeoff, 50f);
-        Check.That("strike input: takeoff holds forward, no boost (the aim does the climbing)", takeoff.Forward == 1f && !takeoff.Boost && takeoff.Climb == 0f);
+        Check.That("strike input: takeoff holds W and Space, no boost (a steeper climb-out out of the trees)", takeoff.Forward == 1f && takeoff.Climb == 1f && !takeoff.Boost);
         var cruise = AutopilotRules.StrikeInput(P.Cruise, 50f);
         Check.That("strike input: cruise forward, no boost", cruise.Forward == 1f && !cruise.Boost && cruise.Climb == 0f);
         var dive = AutopilotRules.StrikeInput(P.Dive, 25f);
@@ -76,6 +76,20 @@ static class BotAiChecks
         Check.That("aim: straight up is clamped to the pitch limit", Near(AutopilotRules.AimPitch(Vector3.up), FlightAim.PitchMax));
         Check.That("aim: straight down is clamped to the pitch limit", Near(AutopilotRules.AimPitch(Vector3.down), FlightAim.PitchMin));
         Check.That("aim: level is pitch 0", Near(AutopilotRules.AimPitch(Vector3.right), 0f));
+
+        // ---- Trees and hitboxes (George, 2026-12-20): the climb-out is the model's nose-up limit, a stuck drone climbs
+        // out the same way, and the bullet hulls are grown a little ----
+        Check.That("strike: the climb-out is the steepest the model allows (34 degrees)", AutopilotRules.StrikeClimbPitchDegrees == 34f && AutopilotRules.StrikeClimbPitchDegrees == FlightAim.PitchMax * Mathf.Rad2Deg);
+        Check.That("unstick: a drone told to move that got nowhere is stuck", AutopilotRules.Stuck(Vector3.zero, new Vector3(0.5f, 0f, 0f), true, true, false) && !AutopilotRules.Stuck(Vector3.zero, new Vector3(0f, 2f, 0f), true, true, false));
+        Check.That("unstick: not stuck when not told to move, unpowered or on the ground", !AutopilotRules.Stuck(Vector3.zero, Vector3.zero, false, true, false) && !AutopilotRules.Stuck(Vector3.zero, Vector3.zero, true, false, false) && !AutopilotRules.Stuck(Vector3.zero, Vector3.zero, true, true, true));
+        Check.That("unstick: climbs at the nose-up limit with W and Space, 8 m or 2.5 s", AutopilotRules.UnstickPitch == FlightAim.PitchMax && AutopilotRules.UnstickInput.Forward == 1f && AutopilotRules.UnstickInput.Climb == 1f && AutopilotRules.UnstickClimb == 8f && AutopilotRules.UnstickSeconds == 2.5f && AutopilotRules.StuckSeconds == 0.8f && AutopilotRules.StuckDistance == 0.8f);
+        string autoSrc = File.ReadAllText(Src + "Bots/BotDroneAutopilot.cs");
+        string droneRefs = File.ReadAllText(Src + "Components/Base/BaseDroneController.cs");
+        Check.That("unstick: the autopilot checks the rules and logs a stuck drone", autoSrc.Contains("AutopilotRules.Stuck(_stuckAt, at, _input.Moving, powered, fpv.Grounded)") && autoSrc.Contains("AutopilotRules.UnstickInput, _aimYaw, AutopilotRules.UnstickPitch") && autoSrc.Contains("Drone stuck at"));
+        string hitbox = File.ReadAllText(Src + "Helpers/Hitbox.cs");
+        Check.That("hitbox: a convex hull grown around its centre by 1.35", hitbox.Contains("public const float Scale = 1.35f") && hitbox.Contains("vertices[i] = center + (vertices[i] - center) * scale") && hitbox.Contains("hull.sharedMesh = bigger"));
+        Check.That("hitbox: never grown twice", hitbox.Contains("EndsWith(Grown)") && hitbox.Contains("bigger.name = original.name + Grown"));
+        Check.That("hitbox: body, battery and payload hulls grown with the drone's references", droneRefs.Contains("Hitbox.Enlarge(BallisticCollider)") && droneRefs.Contains("Hitbox.Enlarge(BatteryController.BallisticCollider)") && droneRefs.Contains("Hitbox.Enlarge(payloadHull.BallisticCollider)"));
         Check.That("aim: direction between two points", (AutopilotRules.Direction(new Vector3(0, 0, 0), new Vector3(0, 0, 5)) - Vector3.forward).magnitude < 1e-5f);
         Check.That("aim: no distance is forward", AutopilotRules.Direction(Vector3.zero, Vector3.zero) == Vector3.forward);
 

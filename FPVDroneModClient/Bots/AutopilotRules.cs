@@ -56,8 +56,9 @@ namespace FPVDroneModClient.Bots
         public const float StrikeCruiseMin = 15f;
         public const float StrikeCruiseMax = 30f;
 
-        /// <summary>Nose up (degrees) while climbing out: with W held it moves toward the target while it climbs.</summary>
-        public const float StrikeClimbPitchDegrees = 25f;
+        /// <summary>Nose up (degrees) while climbing out: with W held it moves toward the target while it climbs. The
+        /// model's nose-up limit (34), as steep as it goes (George, 2026-12-20: caught on trees after launch).</summary>
+        public const float StrikeClimbPitchDegrees = 34f;
 
         /// <summary>The dive starts this many times the cruise height short of the target (flat) ...</summary>
         public const float StrikeDiveFactor = 1.5f;
@@ -177,6 +178,9 @@ namespace FPVDroneModClient.Bots
             switch (phase)
             {
                 case StrikePhase.Takeoff:
+                    // W and Space both: up at 15.7 m/s (19 at 34 degrees) plus 7, so it is out of the canopy sooner
+                    // and still moving toward the target (George, 2026-12-20: caught on trees after launch).
+                    return new FlightInput { Forward = 1f, Climb = 1f };
                 case StrikePhase.Cruise:
                     return new FlightInput { Forward = 1f };
                 case StrikePhase.Dive:
@@ -184,6 +188,33 @@ namespace FPVDroneModClient.Bots
                 default:
                     return default;
             }
+        }
+
+        // ---- Getting unstuck (George, 2026-12-20: a strike drone caught on a tree after launch): a drone told to move
+        // that gets nowhere climbs out at the model's nose-up limit with Space held too, then carries on. ----
+
+        /// <summary>How often (s) the autopilot compares the drone's position with the last check.</summary>
+        public const float StuckSeconds = 0.8f;
+
+        /// <summary>Moving less than this (m) in that time while told to move counts as stuck.</summary>
+        public const float StuckDistance = 0.8f;
+
+        /// <summary>How far (m) up the unstick climbs before going back to the order.</summary>
+        public const float UnstickClimb = 8f;
+
+        /// <summary>Give up on the unstick climb after this (s).</summary>
+        public const float UnstickSeconds = 2.5f;
+
+        /// <summary>The aim pitch for climbing out: the model's nose-up limit.</summary>
+        public const float UnstickPitch = FlightAim.PitchMax;
+
+        /// <summary>Held while climbing out of a snag: W and Space, at the nose-up limit.</summary>
+        public static FlightInput UnstickInput => new FlightInput { Forward = 1f, Climb = 1f };
+
+        /// <summary>Stuck: it was told to move and got less than <see cref="StuckDistance"/> further since the last check.</summary>
+        public static bool Stuck(Vector3 from, Vector3 to, bool wantsToMove, bool powered, bool grounded)
+        {
+            return wantsToMove && powered && !grounded && (to - from).magnitude < StuckDistance;
         }
 
         /// <summary>Arming a contact payload: only in the dive, once, within <see cref="StrikeArmDistance"/>.</summary>

@@ -23,10 +23,11 @@ A bullet makes an FPV drone's payload a dud and cuts its motors (`CutMotors`), s
 
 - `Attack(drone, target)` — **FPV strike drone only** (new). Call it again with a new point to follow a moving
   target. Phases from `AutopilotRules` (changed 2026-12-19 after the first raid, George):
-  1. **Takeoff**: climbs out **toward the target** at a 25 degree nose-up aim (`Forward = 1`; the aim does the
-     climbing), so it is moving toward the target from the first second. The cruise height is picked at random for
-     each attack between `StrikeCruiseMin` 15 m and `StrikeCruiseMax` 30 m above the higher of launch and target.
-     A target already within dive range skips straight to the dive.
+  1. **Takeoff**: climbs out **toward the target** at the model's 34 degree nose-up limit with W and Space held
+     (`Forward = 1, Climb = 1`: up ~17.6 m/s, forward ~15.7 m/s), so it is above the canopy in about 1 to 1.7 s and
+     still moving toward the target from the first second (George, 2026-12-20: caught on trees after launch). The
+     cruise height is picked at random for each attack between `StrikeCruiseMin` 15 m and `StrikeCruiseMax` 30 m
+     above the higher of launch and target. A target already within dive range skips straight to the dive.
   2. **Cruise**: level at the cruise height toward the point **short of the target**, `DiveDistance` =
      height x 1.5 (kept 25 to 60 m) from it — not to a point above the target.
   3. **Dive**: the dive starts `DiveDistance` out (25 to 45 m for the 15 to 30 m heights), aiming the nose down at
@@ -74,7 +75,7 @@ with `FlyTo` gets the same flight the signaller's drone has.
 `Checks/FlightChecks/BotAiChecks.cs` (80 checks): the recon stick/climb cases; strike phases, goals, inputs, arm and
 airburst distances, the timeout; aim yaw/pitch and their limits; landing push; and source checks that `BotPilot`,
 `BotSupply`, the autopilot and `FPVDroneController` still do all of the above. Run: `dotnet run -c Release` in
-`Checks/FlightChecks` (209 checks in all with the rest: 7 the drone outline dev aid, docs/drone-outline.md; 11 shot feedback, sound and the dud that falls, docs/shot-drones-and-sound.md).
+`Checks/FlightChecks` (217 checks in all with the rest: 7 the drone outline dev aid, docs/drone-outline.md; 11 shot feedback, sound and the dud that falls, docs/shot-drones-and-sound.md; 8 trees and hitboxes, docs/trees-and-hitbox.md).
 
 ## Not yet seen in a raid
 
