@@ -35,8 +35,10 @@ static class JammingChecks
         string drone = File.ReadAllText(Src + "Components/Base/BaseDroneController.cs");
         Check.That("dud: a payload can be a dud", payload.Contains("public bool IsDud"));
         Check.That("dud: a dud never goes off", payload.IndexOf("if (IsDud) return;") >= 0 && payload.IndexOf("if (IsDud) return;") < payload.IndexOf("GetItemComponent<ExplosiveAmmoComponent>"));
-        Check.That("dud: a dud can't be armed again", payload.Contains("public void MakeDud()") && payload.Contains("if (IsDud)"));
-        Check.That("dud: a shot drone with a dud just breaks", drone.Contains("payload && !payload.IsDud"));
+        Check.That("dud: a dud can't be armed again", payload.Contains("public void MakeDud(string why") && payload.Contains("if (IsDud)"));
+        // George, 2026-12-20: a hit FPV drone makes its payload a dud and falls (it used to explode in the air).
+        Check.That("dud: a shot FPV drone becomes a dud and falls", drone.Contains("payload.MakeDud(\"was shot\")") && drone.Contains("CutMotors()"));
+        Check.That("dud: a shot drone is a dud for good once it is down", drone.Contains("if (!payload.IsDud)") && !drone.Contains("payload.OnHit(damageInfo)"));
         Check.That("dud: losing the signal makes the payload a dud", drone.Contains("SignalController.OnSignalLost += OnSignalLostDud;") && drone.Contains("MakeDud()"));
         // George, 2026-12-15: a jammed drone picked up after the fight could never be armed again, and jittered.
         Check.That("dud: cleared when a pilot takes the drone with signal", payload.Contains("public void ClearDud()") && drone.Contains("SignalController.HasSignal && Detonatable is BasePayloadController relaunched") && drone.Contains("relaunched.ClearDud()"));
@@ -59,7 +61,12 @@ static class JammingChecks
         Check.That("jammer: skips spared drones", manager.Contains("ewc.Spared.Contains(dc)"));
         // George, 2026-12-15: a bot's recon drone 50 m up was silent (full volume only within 1 m). Heard from far off.
         // George, 2026-12-15: at 20 m full volume it sounded too close at 50 m up. Fades from 5 m.
-        Check.That("bot pilot: fades from 5 m", pilot.Contains("BotSoundMinDistance = 5f"));
+        // George, 2026-12-20: louder, and full 3D from the drone's own position unless the local player flies it.
+        Check.That("bot pilot: fades from 8 m", pilot.Contains("BotSoundMinDistance = 8f"));
+        string sound = File.ReadAllText(Src + "Components/Drone/DroneSoundController.cs");
+        Check.That("sound: louder than 0.1 to 0.8", sound.Contains("VolumeMin = 0.2f") && sound.Contains("VolumeMax = 1f"));
+        Check.That("sound: 2D only for the local pilot, full 3D from the drone's position for everyone else", sound.Contains("AudioSource.spatialBlend = LocalPilot() ? 0f : 1f") && sound.Contains("drone.Owner.IsYourPlayer") && sound.Contains("fpv.IsBotPiloted"));
+        Check.That("bot pilot: Dud(Component drone) tells a shot or jammed strike is over", pilot.Contains("public static bool Dud(Component drone)") && pilot.Contains("payload.IsDud"));
         Check.That("bot pilot: the drone is heard from afar", pilot.Contains("AudioSource.minDistance = BotSoundMinDistance") && pilot.Contains("AudioSource.maxDistance = BotSoundMaxDistance"));
     }
 }

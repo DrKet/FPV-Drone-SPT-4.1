@@ -24,6 +24,9 @@ namespace FPVDroneModClient.Components.Drone
         // A bot gets no camera and no hidden model: the drone looks the same to everyone.
         public bool IsBotPiloted { get; private set; }
 
+        // Shot down (BaseDroneController.OnHit, George 2026-12-20): the motors are cut and it falls as it is.
+        public bool MotorCut { get; private set; }
+
         // Height (m) of the body above the ground from the last physics step, for the bot's landing.
         public float HeightNow => _height;
 
@@ -45,6 +48,7 @@ namespace FPVDroneModClient.Components.Drone
         public override void OnPilotEnter(bool isDoneLocally = true)
         {
             base.OnPilotEnter(isDoneLocally);
+            MotorCut = false;
 
             HudController.CustomizedText.enabled = FPVDroneConfig.EnableCustomizedText.Value;
             HudController.CustomizedText.enableWordWrapping = FPVDroneConfig.CustomizedTextWrapping.Value;
@@ -82,6 +86,14 @@ namespace FPVDroneModClient.Components.Drone
             {
                 HudController.SetArmedTextVisible(Armable.IsArmed);
             }
+        }
+
+        // Shot down: no force from the flight model from here on, so it falls as it is (George, 2026-12-20).
+        public override void CutMotors()
+        {
+            MotorCut = true;
+            Thrust = 0f;
+            _input = default;
         }
 
         public override void ApplyPitch(float amount)
@@ -127,7 +139,7 @@ namespace FPVDroneModClient.Components.Drone
                 return;
             }
 
-            Thrust = Mathf.Lerp(Thrust, DroneInput.ThrottleInput, PropellerAccelerationSpeed * Time.fixedDeltaTime);
+            Thrust = Mathf.Lerp(Thrust, MotorCut ? 0f : DroneInput.ThrottleInput, PropellerAccelerationSpeed * Time.fixedDeltaTime);
             ApplyThrust(Thrust);
         }
 
@@ -147,7 +159,7 @@ namespace FPVDroneModClient.Components.Drone
                 DebugLogger.LogError("DRONEINPUT IS NULL");
             }
 
-            if (BatteryResource?.Value > 0f)
+            if (BatteryResource?.Value > 0f && !MotorCut)
             {
                 if (DroneInput.RollInput != 0f) ApplyRoll(DroneInput.RollInput * RollSpeed * dt);
                 if (DroneInput.PitchInput != 0f) ApplyPitch(DroneInput.PitchInput * PitchSpeed * dt);
@@ -262,7 +274,7 @@ namespace FPVDroneModClient.Components.Drone
             try
             {
                 float dt = Time.deltaTime;
-                _input = DroneInput.ReadFlightInput();
+                _input = MotorCut ? default : DroneInput.ReadFlightInput();
                 _aim.Apply(_input, _flight, dt);
                 _camera.Update(_aim, CameraPos.position, _height, dt, Time.time, _flight);
             }
@@ -285,7 +297,7 @@ namespace FPVDroneModClient.Components.Drone
                 float dt = Time.fixedDeltaTime;
                 _height = HeightAboveGround();
 
-                bool powered = BatteryResource != null && BatteryResource.Value > 0f && SignalController.HasSignal;
+                bool powered = !MotorCut && BatteryResource != null && BatteryResource.Value > 0f && SignalController.HasSignal;
                 if (!powered || (Grounded && !_input.Moving))
                 {
                     // Motors idle: no force, so it sits on the ground or falls.

@@ -116,6 +116,9 @@ namespace FPVDroneModClient.Bots
                 return;
             if (_drone.IsAboutToBeDestroyed)
                 return;
+            // Shot down (George, 2026-12-20): the payload is a dud and the motors are cut; the drone falls on its own.
+            if (_drone is FPVDroneController down && down.MotorCut)
+                return;
 
             try
             {

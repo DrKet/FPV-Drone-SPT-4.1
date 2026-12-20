@@ -14,7 +14,8 @@ mod asks for it through `FPVDroneModClient.Bots.BotPilot` by reflection; nothing
 | `Components/Drone/FPVDroneController.cs` | A bot pilot now gets the mouse-aim flight model (`IsBotPiloted`, `BotSteer`, `BotHold`). |
 
 A bot-flown drone has no camera, no HUD and no keys: `DroneInput` stays disabled. The drone itself flies, drains its
-battery, makes its sound (full volume within 5 m, heard to 250 m) and takes damage as always.
+battery, makes its sound (3D from the drone, full volume within 8 m, heard to 250 m) and takes damage as always.
+A bullet makes an FPV drone's payload a dud and cuts its motors (`CutMotors`), so it falls; `Dud(drone)` says so.
 
 ## Orders
 
@@ -73,7 +74,7 @@ with `FlyTo` gets the same flight the signaller's drone has.
 `Checks/FlightChecks/BotAiChecks.cs` (80 checks): the recon stick/climb cases; strike phases, goals, inputs, arm and
 airburst distances, the timeout; aim yaw/pitch and their limits; landing push; and source checks that `BotPilot`,
 `BotSupply`, the autopilot and `FPVDroneController` still do all of the above. Run: `dotnet run -c Release` in
-`Checks/FlightChecks` (198 checks in all with the rest (7 of them the drone outline dev aid, docs/drone-outline.md)).
+`Checks/FlightChecks` (209 checks in all with the rest: 7 the drone outline dev aid, docs/drone-outline.md; 11 shot feedback, sound and the dud that falls, docs/shot-drones-and-sound.md).
 
 ## Not yet seen in a raid
 

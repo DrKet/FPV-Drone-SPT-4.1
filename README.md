@@ -33,7 +33,11 @@ official release; for the original, use the link above.
   recon drone on sticks or `FlyTo`/`Hover`/`Land`, and the FPV strike drone with the mouse-aim flight model
   (`Attack`: takeoff, cruise, dive, arm the payload). A jammer can spare its own squad's drones. The Senezh
   faction mod (not public yet) uses this for its recon drone and its drone operator's strike drones.
-- A bot's drone can be heard: full volume within 5 m, fading out to 250 m.
+- A bot's drone can be heard in 3D from where it is, and a little louder: full volume within 8 m, fading out
+  to 250 m. Only the local pilot's own drone plays in his ears (2D).
+- A shot FPV drone no longer explodes: the hit pops the game's own impact for the drone's material (sparks and
+  the tink), the payload becomes a dud and the motors cut, and it falls. A shot recon drone pops the same burst
+  and then drops (it used to just vanish).
 
 **Dev aid: drone outlines** (F12, `0. General` → `Show Drone Outlines`)
 - Every deployed drone — yours and the bots' (a Senezh operator's strike drone) — is drawn as a solid

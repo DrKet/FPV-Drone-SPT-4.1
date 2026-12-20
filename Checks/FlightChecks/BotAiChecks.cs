@@ -135,5 +135,18 @@ static class BotAiChecks
         Check.That("drone outline: started with the raid, its own try/catch", File.ReadAllText(Src + "Patches/GameStartedPatch.cs").Contains("AddComponent<DroneOutline>()") && outline.Contains("Drone outlines stopped"));
         string general = File.ReadAllText(Src + "Config/GeneralConfig.cs");
         Check.That("drone outline: F12 toggle and colours, off by default", general.Contains("\"Show Drone Outlines\", false") && general.Contains("\"Drone Outline Color (yours)\", \"#33E0FF\"") && general.Contains("\"Drone Outline Color (others)\", \"#FF5A2A\""));
+
+        // ---- Shot drones (George, 2026-12-20): a small burst on the hit; an FPV drone is a dud that falls ----
+        string hit = File.ReadAllText(Src + "Helpers/HitFeedback.cs");
+        Check.That("hit: the game's own impact effect for the drone's material, at the hit point, no decal", hit.Contains("effects.Get(material)") && hit.Contains("MaterialType.MetalThin") && hit.Contains("effect.Emit(point, normal, null, false, 1f)"));
+        Check.That("hit: its own try/catch", hit.Contains("Drone hit feedback failed"));
+        string payloadFile = File.ReadAllText(Src + "Components/Base/BasePayloadController.cs");
+        string batteryFile = File.ReadAllText(Src + "Components/BatteryController.cs");
+        string droneFile = File.ReadAllText(Src + "Components/Base/BaseDroneController.cs");
+        Check.That("hit: the payload's collider goes to the drone, not straight to the detonation", payloadFile.Contains("DroneController.OnHit(damageInfo)"));
+        Check.That("hit: the battery goes to the drone too, and is not destroyed", batteryFile.Contains("DroneController.OnHit(DamageInfo)") && !batteryFile.Contains("Destroy(gameObject)"));
+        Check.That("hit: a shot FPV drone is felt, made a dud and its motors cut; a recon drone drops after the burst", droneFile.Contains("HitFeedback.Sparks(damageInfo, transform.position)") && droneFile.Contains("payload.MakeDud(\"was shot\")") && droneFile.Contains("CutMotors();") && droneFile.Contains("DestroyDrone();"));
+        Check.That("hit: the flight model's force is cut when the drone is shot down", controller.Contains("bool powered = !MotorCut &&") && controller.Contains("public override void CutMotors()") && controller.Contains("MotorCut ? default : DroneInput.ReadFlightInput()"));
+        Check.That("hit: the autopilot stops steering a shot-down drone", autopilot.Contains("down.MotorCut"));
     }
 }

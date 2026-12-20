@@ -21,7 +21,8 @@ namespace FPVDroneModClient.Bots
     {
         // A player's own drone plays at full volume only within 1 m; a bot's drone overhead would be silent. Full volume
         // within this distance (m), fading out to the max (m) (George, 2026-12-15; 20 m sounded too close at 50 m up).
-        private const float BotSoundMinDistance = 5f;
+        // George, 2026-12-20: movement and approach a little louder than 5 m gave.
+        private const float BotSoundMinDistance = 8f;
         private const float BotSoundMaxDistance = 250f;
 
         // The drone this player dropped that is out in the world, or null. Either type: the signaller's recon drone,
@@ -155,6 +156,12 @@ namespace FPVDroneModClient.Bots
         public static bool Grounded(Component drone)
         {
             return drone is BaseDroneController dc && dc.Grounded;
+        }
+
+        // True when the drone's payload is a dud (a jammed or shot FPV drone): it can't go off and its strike is over.
+        public static bool Dud(Component drone)
+        {
+            return drone is BaseDroneController dc && dc.Detonatable is BasePayloadController payload && payload.IsDud;
         }
 
         // The jammer leaves this drone alone (its own squad's).

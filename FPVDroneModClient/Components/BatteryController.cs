@@ -31,22 +31,12 @@ namespace FPVDroneModClient.Components
 
         public void OnHit(DamageInfo DamageInfo)
         {
+            // George, 2026-12-20: a bullet on the battery is a bullet on the drone - shot down, no explosion, the
+            // battery stays on (it used to be destroyed here, and the payload went off).
             DebugLogger.LogInfo("battery hit");
-            Destroy(gameObject);
-            
+
             if (DroneController)
             {
-                DebugLogger.LogInfo("found dronecontroller");
-                IDetonatable detonatable = DroneController.Detonatable;
-                
-                if (detonatable is BasePayloadController payload)
-                {
-                    DebugLogger.LogInfo("found payload");
-                    payload.OnHit(DamageInfo);
-                    return;
-                }
-                
-                DebugLogger.LogInfo("no payload");
                 DroneController.OnHit(DamageInfo);
             }
         }

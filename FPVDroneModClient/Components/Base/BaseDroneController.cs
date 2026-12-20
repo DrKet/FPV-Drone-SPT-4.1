@@ -275,18 +275,32 @@ namespace FPVDroneModClient.Components.Base
             Destroy(gameObject);
         }
 
+        // George, 2026-12-20: a shot FPV drone no longer explodes. The hit is felt (the game's own metal impact at the
+        // hit point, sparks and the tink), the payload becomes a dud from then on and the motors are cut, so the drone
+        // falls. A recon drone has no payload: it drops after the same small burst (it used to just vanish).
         public virtual void OnHit(DamageInfo damageInfo)
         {
             if (IsAboutToBeDestroyed) return;
-            
-            IDetonatable detonatable = GetComponentInChildren<IDetonatable>(true);
-            if (detonatable is BasePayloadController payload && !payload.IsDud)
-            { 
-                payload.OnHit(damageInfo);
+
+            HitFeedback.Sparks(damageInfo, transform.position);
+
+            if (GetComponentInChildren<IDetonatable>(true) is BasePayloadController payload)
+            {
+                if (!payload.IsDud)
+                {
+                    payload.MakeDud("was shot");
+                    CutMotors();
+                }
                 return;
             }
-            
+
             DestroyDrone();
+        }
+
+        // Motors off: from here the drone is a dead weight. The FPV drone turns its flight model's force off; gravity
+        // brings it down.
+        public virtual void CutMotors()
+        {
         }
 
         protected void RotatePropellers(float amount)

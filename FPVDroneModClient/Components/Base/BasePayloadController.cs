@@ -30,7 +30,7 @@ namespace FPVDroneModClient.Components.Base
         // Set when the drone loses its signal (jammed or out of range): from then on it can't go off or be armed again.
         public bool IsDud { get; private set; }
 
-        public void MakeDud()
+        public void MakeDud(string why = "lost its signal")
         {
             if (IsDud) return;
             IsDud = true;
@@ -39,7 +39,7 @@ namespace FPVDroneModClient.Components.Base
                 IsArmed = false;
                 OnToggleArmed?.Invoke(false);
             }
-            Plugin.Logger?.LogInfo("A drone lost its signal: its payload is a dud");
+            Plugin.Logger?.LogInfo($"A drone {why}: its payload is a dud");
         }
 
         // A pilot took the drone again with its signal back (George, 2026-12-15: a jammed drone picked up after the
@@ -67,7 +67,12 @@ namespace FPVDroneModClient.Components.Base
 
         public void OnHit(DamageInfo damageInfo)
         {
-            Detonate();
+            // George, 2026-12-20: a bullet on the drone's payload no longer sets it off. The drone is shot down instead:
+            // BaseDroneController.OnHit makes the payload a dud and cuts the motors, and the drone falls.
+            if (DroneController != null)
+                DroneController.OnHit(damageInfo);
+            else
+                Detonate();
         }
 
         public virtual void ToggleArmed()
