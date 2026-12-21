@@ -12,6 +12,128 @@ static class BotAiChecks
 
     static bool Near(float a, float b) => Mathf.Abs(a - b) < 1e-4f;
 
+    static AttackPlan Plan(AttackStyle style) => new AttackPlan
+    {
+        Style = style, Speed = 0.7f, CruiseHeight = 20f, LowHeight = 4f, HighHeight = 45f,
+        WeaveSide = 0.6f, WeaveRate = 0.4f, Phase = 0f, Side = 1f
+    };
+
+    // George, 2026-12-20: not the same straight line every time. Four ways in, picked per drone, with a weave that
+    // settles before the hit and a boosted dive.
+    static void Attacks()
+    {
+        const float East = Mathf.PI / 2f;
+        const float R = 40f;
+        var launch = Vector3.zero;
+        var target = new Vector3(100, 0, 0); // due east of the launch, so "beyond the target" is further east
+
+        var picked = new System.Collections.Generic.HashSet<AttackStyle>();
+        var repeated = false;
+        for (var i = 0; i < 100; i++)
+        {
+            picked.Add(AttackRules.PickStyle(i / 100f, null));
+            repeated |= AttackRules.PickStyle(i / 100f, AttackStyle.LowRun) == AttackStyle.LowRun;
+        }
+        Check.That("attack: four ways in, never the same twice running", picked.Count == 4 && !repeated && AttackRules.PickStyle(1f, AttackStyle.Swing) != AttackStyle.Swing);
+
+        var least = AttackPlan.Roll(AttackStyle.Swing, () => 0f);
+        var most = AttackPlan.Roll(AttackStyle.Swing, () => 1f);
+        Check.That("attack: speed and height differ from drone to drone", Near(least.Speed, 0.45f) && Near(most.Speed, 1f) && Near(least.CruiseHeight, 15f) && Near(most.CruiseHeight, 30f));
+        Check.That("attack: low runs 3 to 6 m up, high drops 38 to 52 m", Near(least.LowHeight, 3f) && Near(most.LowHeight, 6f) && Near(least.HighHeight, 38f) && Near(most.HighHeight, 52f));
+        Check.That("attack: the weave and its side differ too", Near(least.WeaveSide, 0.35f) && Near(most.WeaveSide, 0.8f) && least.Side != most.Side && least.WeaveRate < most.WeaveRate && least.Phase != most.Phase);
+
+        var stage = 0;
+        P Next(AttackPlan plan, P phase, Vector3 at, float elapsed, Vector3? aim = null) =>
+            AttackRules.NextPhase(plan, phase, ref stage, launch, at, aim ?? target, elapsed, East, R);
+
+        // Swing: round to the side, at a height and distance that drift.
+        var swing = Plan(AttackStyle.Swing);
+        Check.That("swing: starts with takeoff", Next(swing, P.None, launch, 0f) == P.Takeoff);
+        Check.That("swing: climbs to its cruise height first", Next(swing, P.Takeoff, new Vector3(15, 10, 0), 1f) == P.Takeoff && Next(swing, P.Takeoff, new Vector3(20, 18.6f, 0), 2f) == P.Cruise);
+        Check.That("swing: a target right beside the launch goes straight to the dive", Next(swing, P.Takeoff, new Vector3(5, 2, 0), 0.5f, new Vector3(12, 0, 0)) == P.Dive);
+        Check.That("swing: stays in cruise on the wrong side", Next(swing, P.Cruise, new Vector3(60, 20, 0), 5f) == P.Cruise);
+        Check.That("swing: dives from the attack side", Next(swing, P.Cruise, new Vector3(135, 20, 0), 5f) == P.Dive);
+        var early = AttackRules.Goal(swing, P.Cruise, 0, launch, new Vector3(20, 18, 0), target, 0f, 2f, East, R);
+        var later = AttackRules.Goal(swing, P.Cruise, 0, launch, new Vector3(20, 18, 0), target, 0f, 6f, East, R);
+        Check.That("swing: the arc's distance and height drift", Mathf.Abs(AutopilotRules.FlatDistance(early, target) - AutopilotRules.FlatDistance(later, target)) > 3f && Mathf.Abs(early.y - later.y) > 1f);
+
+        // Low run: a few metres off the ground, then a pop up.
+        var low = Plan(AttackStyle.LowRun);
+        stage = 0;
+        Check.That("low run: levels off just above the ground", Next(low, P.Takeoff, new Vector3(5, 4.2f, 0), 1f) == P.Cruise);
+        var skim = AttackRules.Goal(low, P.Cruise, 0, launch, new Vector3(30, 9, 0), target, 5f, 3f, East, R);
+        Check.That("low run: holds its height over the ground below it", Near(skim.y, 9f));
+        stage = 0;
+        var popStart = Next(low, P.Cruise, new Vector3(140, 4, 0), 6f);
+        Check.That("low run: pops up once on the attack side", popStart == P.Cruise && stage == 1);
+        var pop = AttackRules.Goal(low, P.Cruise, 1, launch, new Vector3(140, 4, 0), target, 0f, 6f, East, R);
+        var popInput = AttackRules.Input(low, P.Cruise, 1, new Vector3(140, 4, 0), pop, target, 6f);
+        Check.That("low run: the pop climbs hard", Near(pop.y, AttackRules.PopHeight) && popInput.Climb == 1f);
+        Check.That("low run: dives from the top of the pop", Next(low, P.Cruise, new Vector3(128, 11, 0), 7f) == P.Dive);
+
+        // High drop: over the trees, nearly overhead, then down.
+        var high = Plan(AttackStyle.HighDrop);
+        stage = 0;
+        Check.That("high drop: no early dive while still low", Next(high, P.Takeoff, new Vector3(5, 3, 0), 0.5f, new Vector3(12, 0, 0)) == P.Takeoff);
+        var over = AttackRules.Goal(high, P.Cruise, 0, launch, new Vector3(80, 30, 0), target, 0f, 4f, East, R);
+        var wide = AttackRules.Goal(high, P.Cruise, 0, launch, new Vector3(20, 30, 0), target, 0f, 4f, East, R);
+        Check.That("high drop: no straight line on the long way in", Mathf.Abs(wide.z - over.z) > 20f);
+        Check.That("high drop: heads for a spot nearly over the target", Near(AutopilotRules.FlatDistance(over, target), AttackRules.HighStandOff) && Near(over.y, 45f));
+        Check.That("high drop: waits until it is high enough", Next(high, P.Cruise, new Vector3(110, 25, 0), 6f) == P.Cruise);
+        Check.That("high drop: then drops", Next(high, P.Cruise, new Vector3(110, 41, 0), 8f) == P.Dive);
+        Check.That("high drop: drops anyway if it never gets that high", Next(high, P.Cruise, new Vector3(110, 25, 0), 30f) == P.Dive);
+        var creep = AttackRules.Input(high, P.Cruise, 0, new Vector3(108, 45, 0), over, target, 8f);
+        Check.That("high drop: creeps the last bit", creep.Forward <= 0.3f);
+
+        // Fly past and come back.
+        var by = Plan(AttackStyle.FlyBy);
+        stage = 0;
+        var pass = AttackRules.Goal(by, P.Cruise, 0, launch, new Vector3(80, 20, 0), target, 0f, 2f, East, R);
+        var bowed = AttackRules.Goal(by, P.Cruise, 0, launch, new Vector3(0, 20, 0), target, 0f, 2f, East, R);
+        Check.That("fly past: curves out on the long way in", Mathf.Abs(bowed.z) > Mathf.Abs(pass.z) + 20f);
+        Check.That("fly past: aims to miss to one side", Near(pass.x, 100f) && Near(Mathf.Abs(pass.z), AttackRules.PassOffset));
+        Check.That("fly past: keeps going once level with the target", Next(by, P.Cruise, new Vector3(101, 20, 15), 5f) == P.Cruise && stage == 1);
+        var beyond = AttackRules.Goal(by, P.Cruise, 1, launch, new Vector3(101, 20, 15), target, 0f, 5f, East, R);
+        Check.That("fly past: carries on well beyond", beyond.x > 100f + 40f);
+        Check.That("fly past: turns and dives from the far side", Next(by, P.Cruise, new Vector3(140, 20, 16), 7f) == P.Dive);
+
+        // The inputs: speed that changes, a weave that settles, boost at the end.
+        FlightInput In(P phase, float distance, float elapsed) =>
+            AttackRules.Input(swing, phase, 0, new Vector3(100 - distance, 20, 0), phase == P.Dive ? target : new Vector3(100, 20, 0), new Vector3(100, 20, 0), elapsed);
+
+        var takeoff = In(P.Takeoff, 80f, 0.5f);
+        Check.That("input: steep climb-out, no weave, no boost", takeoff.Forward == 0.5f && takeoff.Climb == 0.6f && takeoff.Side == 0f && !takeoff.Boost);
+        float slowest = 1f, fastest = 0f, left = 0f, right = 0f;
+        for (var t = 0f; t < 20f; t += 0.1f)
+        {
+            var input = In(P.Cruise, 60f, t);
+            slowest = Mathf.Min(slowest, input.Forward);
+            fastest = Mathf.Max(fastest, input.Forward);
+            left = Mathf.Min(left, input.Side);
+            right = Mathf.Max(right, input.Side);
+        }
+        Check.That("input: the speed comes and goes on the way in", slowest >= 0.4f && fastest <= 1f && fastest - slowest > 0.2f);
+        Check.That("input: weaves both ways", left < -0.5f && right > 0.5f);
+        Check.That("input: still weaving early in the dive", Mathf.Abs(In(P.Dive, 40f, 0.625f).Side) > 0.5f);
+        Check.That("input: straight for the last 20 m", In(P.Dive, 20f, 0.625f).Side == 0f && In(P.Dive, 8f, 0.625f).Side == 0f);
+        Check.That("input: full speed in the dive, boost for the last 25 m", In(P.Dive, 40f, 1f).Forward == 1f && !In(P.Dive, 40f, 1f).Boost && In(P.Dive, 25f, 1f).Boost);
+        var done = In(P.Done, 10f, 1f);
+        Check.That("input: done is no input", done.Forward == 0f && !done.Boost && done.Climb == 0f && done.Side == 0f);
+
+        var climbOut = AttackRules.Aim(P.Takeoff, launch, new Vector3(30, 20, 30));
+        Check.That("aim: climbs out at the pitch limit toward where it is going", Near(AutopilotRules.AimPitch(climbOut), AutopilotRules.StrikeClimbPitchDegrees * Mathf.Deg2Rad) && Near(AutopilotRules.AimYaw(climbOut), Mathf.PI / 4f));
+        Check.That("aim: in the dive it points at the target", AutopilotRules.Direction(new Vector3(130, 20, 0), target) == AttackRules.Aim(P.Dive, new Vector3(130, 20, 0), target));
+        Check.That("aim: turns at a rate, the short way", Near(AttackRules.TurnToward(0f, East, 0.5f), 0.5f) && Near(AttackRules.TurnToward(0f, -East, 0.5f), -0.5f) && Near(AttackRules.TurnToward(0f, 0.2f, 0.5f), 0.2f));
+
+        var ahead = new FlightInput { Forward = 0.8f, Side = 0.5f };
+        Check.That("low run: nothing ahead, carries on", AttackRules.Avoid(ref ahead, false, false, false) == 0f && ahead.Forward == 0.8f);
+        Check.That("low run: steers round to the clear side", AttackRules.Avoid(ref ahead, true, false, true) > 0f && AttackRules.Avoid(ref ahead, true, true, false) < 0f);
+        AttackRules.Avoid(ref ahead, true, true, true);
+        Check.That("low run: boxed in, slows and hops over", ahead.Forward <= 0.25f && ahead.Climb == 1f && ahead.Side == 0f);
+
+        Check.That("attack: the timeout ends it", Next(swing, P.Dive, new Vector3(130, 20, 0), AutopilotRules.StrikeTimeoutSeconds) == P.Done && Next(swing, P.Done, new Vector3(130, 20, 0), 1f) == P.Done);
+    }
+
     public static void Run()
     {
         // ---- Recon drone: the sticks, as Senezh's recon drone flies them ----
@@ -33,7 +155,6 @@ static class BotAiChecks
         var target = new Vector3(100, 0, 80);
         const float H = 20f; // a cruise height in the 15..30 range
         Check.That("strike: cruise heights vary from launch to launch (15 to 30 m)", AutopilotRules.StrikeCruiseMin == 15f && AutopilotRules.StrikeCruiseMax == 30f);
-        Check.That("strike: starts with takeoff", AutopilotRules.NextPhase(P.None, launch, launch, target, 0f, H, 0f, 40f) == P.Takeoff);
         Check.That("strike: cruise altitude is the height over launch or target", Near(AutopilotRules.CruiseAltitude(launch, target, H), 20f) && Near(AutopilotRules.CruiseAltitude(launch, new Vector3(100, 40, 80), H), 60f));
         // ---- Swing around (George, 2026-12-20): slower, a curved route, the final run from the side or behind ----
         const float East = Mathf.PI / 2f; // bearings from the target: 0 is +z, halfway pi is +x
@@ -52,29 +173,8 @@ static class BotAiChecks
         var ring = ApproachRules.CircleGoal(centre, new Vector3(100, 18, 75), 25f, 18f);
         Check.That("circle: keeps its radius and height and moves round", Near(AutopilotRules.FlatDistance(ring, centre), 25f) && Near(ring.y, 18f) && Mathf.Abs(FlightMath.AngleDelta(Mathf.PI, ApproachRules.Bearing(centre, ring))) > 0.3f);
 
-        var takeoffGoal = ApproachRules.SwingGoal(target, launch, East, 40f, H);
-        var takeoffAim = AutopilotRules.StrikeAim(P.Takeoff, launch, launch, target, H, East, 40f);
-        Check.That("strike: takeoff climbs at the pitch limit toward its swing route", Near(AutopilotRules.AimPitch(takeoffAim), AutopilotRules.StrikeClimbPitchDegrees * Mathf.Deg2Rad) && Near(AutopilotRules.AimYaw(takeoffAim), Mathf.Atan2(takeoffGoal.x - launch.x, takeoffGoal.z - launch.z)));
-        Check.That("strike: still climbing below the cruise height", AutopilotRules.NextPhase(P.Takeoff, launch, new Vector3(15, 10, 12), target, 1f, H, East, 40f) == P.Takeoff);
-        Check.That("strike: swings at the cruise height", AutopilotRules.NextPhase(P.Takeoff, launch, new Vector3(20, 18.6f, 16), target, 2f, H, East, 40f) == P.Cruise);
-        Check.That("strike: a target right beside the launch goes straight to the dive", AutopilotRules.NextPhase(P.Takeoff, launch, new Vector3(5, 2, 4), new Vector3(12, 0, 0), 0.5f, H, East, 30f) == P.Dive);
-        Check.That("strike: cruise heads round the swing circle", AutopilotRules.StrikeGoal(P.Cruise, launch, new Vector3(20, 18, 16), target, H, East, 40f) == ApproachRules.SwingGoal(target, new Vector3(20, 18, 16), East, 40f, 20f));
-        Check.That("strike: stays in cruise on the wrong side", AutopilotRules.NextPhase(P.Cruise, launch, new Vector3(60, 20, 80), target, 5f, H, East, 40f) == P.Cruise);
-        var divePos = new Vector3(130, 20, 80);
-        Check.That("strike: the dive starts from the attack side", AutopilotRules.NextPhase(P.Cruise, launch, divePos, target, 5f, H, East, 30f) == P.Dive);
-        Check.That("strike: the dive aims down at the target (about -34 degrees from 20 m up, 30 m out)", Near(AutopilotRules.AimPitch(AutopilotRules.StrikeAim(P.Dive, launch, divePos, target, H, East, 30f)), Mathf.Atan2(-20f, 30f)) && AutopilotRules.StrikeGoal(P.Dive, launch, divePos, target, H, East, 30f) == target);
-        Check.That("strike: the timeout ends the attack", AutopilotRules.NextPhase(P.Dive, launch, divePos, target, AutopilotRules.StrikeTimeoutSeconds, H, East, 30f) == P.Done);
-        Check.That("strike: not before the timeout", AutopilotRules.NextPhase(P.Dive, launch, divePos, target, AutopilotRules.StrikeTimeoutSeconds - 0.1f, H, East, 30f) == P.Dive);
-        Check.That("strike: done stays done", AutopilotRules.NextPhase(P.Done, launch, divePos, target, 1f, H, East, 30f) == P.Done);
+        Attacks();
 
-        var takeoff = AutopilotRules.StrikeInput(P.Takeoff);
-        Check.That("strike input: a slower climb-out, W and Space part way, no boost", takeoff.Forward == 0.5f && takeoff.Climb == 0.6f && !takeoff.Boost);
-        var cruise = AutopilotRules.StrikeInput(P.Cruise);
-        Check.That("strike input: swings at about half speed", cruise.Forward == 0.55f && !cruise.Boost && cruise.Climb == 0f);
-        var dive = AutopilotRules.StrikeInput(P.Dive);
-        Check.That("strike input: dives at cruise speed, never boosts", dive.Forward == 1f && !dive.Boost && dive.Climb == 0f);
-        var done = AutopilotRules.StrikeInput(P.Done);
-        Check.That("strike input: done is no input", done.Forward == 0f && !done.Boost && done.Climb == 0f);
 
         Check.That("strike: contact payload armed on the way in, once", AutopilotRules.ShouldArm(false, P.Dive, 30f) && !AutopilotRules.ShouldArm(true, P.Dive, 30f));
         Check.That("strike: too far to arm", !AutopilotRules.ShouldArm(false, P.Dive, 31f));
@@ -148,8 +248,10 @@ static class BotAiChecks
         string autopilot = File.ReadAllText(Src + "Bots/BotDroneAutopilot.cs");
         Check.That("autopilot: flies both drone types", autopilot.Contains("_drone is ReconDroneController recon") && autopilot.Contains("_drone is FPVDroneController fpv"));
         Check.That("autopilot: its own try/catch, logged once", autopilot.Contains("catch (Exception ex)") && autopilot.Contains("Bot drone autopilot stopped"));
-        Check.That("autopilot: strike follows the rules", autopilot.Contains("AutopilotRules.NextPhase(") && autopilot.Contains("AutopilotRules.StrikeInput(") && autopilot.Contains("AutopilotRules.ShouldArm(") && autopilot.Contains("AutopilotRules.ShouldDetonateAirburst("));
-        Check.That("autopilot: the cruise height is picked at random per attack, and the aim comes from the rules", autopilot.Contains("UnityEngine.Random.Range(AutopilotRules.StrikeCruiseMin, AutopilotRules.StrikeCruiseMax)") && autopilot.Contains("AutopilotRules.StrikeAim("));
+        Check.That("autopilot: strike follows the rules", autopilot.Contains("AttackRules.NextPhase(") && autopilot.Contains("AttackRules.Input(") && autopilot.Contains("AutopilotRules.ShouldArm(") && autopilot.Contains("AutopilotRules.ShouldDetonateAirburst("));
+        Check.That("autopilot: rolls a new attack for each drone, not the last one again", autopilot.Contains("AttackRules.PickStyle(UnityEngine.Random.value, _lastStyle)") && autopilot.Contains("AttackPlan.Roll(") && autopilot.Contains("AttackRules.Goal(") && autopilot.Contains("AttackRules.Aim("));
+        Check.That("autopilot: turns smoothly and steers round things on a low run", autopilot.Contains("AttackRules.TurnToward(") && autopilot.Contains("AttackRules.Avoid(") && autopilot.Contains("Physics.SphereCast("));
+        Check.That("autopilot: a tight direction (the dive on a doorway) is a plain swing", autopilot.Contains("_forceSwing = spreadDegrees < AttackRules.ForceSwingSpread"));
         Check.That("autopilot: circles by the rules", autopilot.Contains("ApproachRules.CircleGoal("));
         Check.That("autopilot: recon steers by the rules", autopilot.Contains("AutopilotRules.ReconStick(") && autopilot.Contains("AutopilotRules.ReconClimb("));
         Check.That("autopilot: sets off a trigger payload with ToggleArmed", autopilot.Contains("airburst.ToggleArmed()"));

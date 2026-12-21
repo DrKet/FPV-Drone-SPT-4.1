@@ -31,8 +31,8 @@ official release; for the original, use the link above.
 **For other mods**
 - A bot can fly either drone (`Bots/BotPilot.cs`, `Bots/BotDroneAutopilot.cs`, `docs/bot-drone-ai.md`): the
   recon drone on sticks or `FlyTo`/`Hover`/`Land`, and the FPV strike drone with the mouse-aim flight model
-  (`Attack`: climb out, swing round the target, dive from its side or behind, arm the payload; `ComeFrom` picks the
-  side, `Circle` waits over a point). A jammer can spare its own squad's drones. The Senezh faction mod (not public
+  (`Attack`: climb out, then one of four ways in (a swing round, a low run with a pop-up, a high drop, a fly-by that
+  comes back), a weaving approach and a boosted dive; `ComeFrom` picks the side, `Circle` waits over a point). A jammer can spare its own squad's drones. The Senezh faction mod (not public
   yet) uses this for its recon drone and its drone operator's strike drones.
 - A bot's strike drone climbs steeply out of the trees, and if it stops moving while it should be flying it climbs
   8 m straight out before carrying on. See `docs/trees-and-hitbox.md`.

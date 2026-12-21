@@ -22,19 +22,24 @@ A bullet makes an FPV drone's payload a dud and cuts its motors (`CutMotors`), s
 `BotPilot.TakeControl(drone)` starts the drone for a bot and adds the autopilot. Then one order at a time:
 
 - `Attack(drone, target)` — **FPV strike drone only**. Call it again with a new point to follow a moving target.
-  Changed 2026-12-20 (George: it went up fast and flew straight at him). Phases from `AutopilotRules`, the path from
-  `ApproachRules`:
-  1. **Takeoff**: out of the trees along the model's 34 degree nose-up limit, W at half (`Forward = 0.5,
-     Climb = 0.6`), already heading round the swing circle. The cruise height is picked at random for each attack,
-     15 to 30 m above the higher of launch and target. A target within 15 m flat is dived at at once.
-  2. **Cruise (swing)**: about 10.5 m/s round a circle about the target, radius 0.7 x the flat launch distance (kept
-     30 to 55 m), toward the attack side, at the cruise height.
-  3. **Dive**: once within 20 degrees of the attack side (or well inside the circle), nose at the target, full W, no
-     boost. A contact payload is armed once within 30 m; an airburst (`TriggerPayload`) is set off within 2.5 m.
-  4. **Done**: after 90 s the attack is given up and the drone holds where it is.
-  With no side asked for, it is 90 to 150 degrees round from the launch line, left or right at random.
+  Changed 2026-12-20 (George: not the same straight line every time). Each drone rolls one of four ways in, never
+  the last drone's again (`Bots/AttackRules.cs`, `AttackPlan`):
+
+  | Style | The way in |
+  |---|---|
+  | Swing | Curves round to a side or behind; the arc's distance and height drift. 15 to 30 m up. |
+  | Low run | 3 to 6 m off the ground, steering round trees and walls, then pops up 12 m and dives. |
+  | High drop | 38 to 52 m up, bowing out to one side, creeps nearly overhead, drops steeply. |
+  | Fly-by | Passes about 15 m to one side as if it missed, carries on, loops round and hits from the far side. |
+
+  Common to all: a steep climb-out first (out of the trees), a speed rolled per drone (about 8.5 to 19 m/s) that
+  comes and goes, a weave that is gone for the last 20 m, a nose that comes round at a rate instead of snapping, and a
+  full-speed dive with boost for the last 25 m. A contact payload is armed only in the dive, within 30 m; an airburst
+  (`TriggerPayload`) is set off within 2.5 m. After 90 s the attack is given up and the drone holds.
+  Log: `Bot strike drone: LowRun attack, speed 0.72`.
 - `ComeFrom(drone, direction, spreadDegrees)` — FPV only: the final run comes from this direction (world), give or
-  take the spread. Senezh passes "behind the target" with 90 degrees. Before or during an attack.
+  take the spread. Senezh passes "behind the target" with 90 degrees. Before or during an attack. A spread under 45
+  degrees (Senezh's dive on a doorway) is flown as a plain swing. The fly-by keeps its own geometry.
 - `Circle(drone, centre, radius, height)` — FPV only: round and round the centre at that radius and height above it,
   about 8.5 m/s. Senezh uses it while its target is indoors.
 - `FlyTo(drone, point, turn)` — either type: fly to a point and hold there (recon: the stick rules below; FPV:
@@ -72,15 +77,16 @@ with `FlyTo` gets the same flight the signaller's drone has.
 
 ## Checks
 
-`Checks/FlightChecks/BotAiChecks.cs`: the recon stick/climb cases; the swing path, strike phases, goals, inputs, arm
-and airburst distances, the timeout; aim yaw/pitch and their limits; landing push; the bullet box, screen box and
-sound numbers; and source checks of the game-side code. Run: `dotnet run -c Release` in `Checks/FlightChecks` (234
-checks in all).
+`Checks/FlightChecks/BotAiChecks.cs`: the recon stick/climb cases; the four attacks (their legs, goals, inputs, weave,
+boost, the timeout), arm and airburst distances, aim limits and turn rate, the low run's tree avoidance, landing push,
+the bullet box, screen box and sound numbers, and source checks of the game-side code. Run: `dotnet run -c Release` in
+`Checks/FlightChecks` (261 checks in all).
 
 ## Not yet seen in a raid
 
-- The swing, the circle, the slower takeoff and the no-boost dive have only pure-rule and source checks. Tune the
-  numbers in `AutopilotRules` and `ApproachRules` after the first raids.
+- The four attacks have pure-rule checks and were flown in a throwaway simulation with the mod's flight math over flat
+  open ground (all reached a standing target). Trees, buildings and slopes are untested. Tune the numbers in
+  `AttackRules` after the first raids.
 - `DropFresh` (the fresh copy for an unlimited supply) is built from the drone's own item templates and dropped
   through the game's own `ThrowItem`; it has not been run in a raid yet.
 - The recon drone does not use `FlyTo` yet: the Senezh signaller still computes its sticks with `Steer`.

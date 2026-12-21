@@ -17,7 +17,7 @@ namespace FPVDroneModClient.Bots
         {
             None,   // no order: BotPilot.Steer writes the sticks directly (the Senezh recon drone does this)
             FlyTo,  // go to a point and hold there
-            Attack, // strike drone: takeoff, cruise, dive at the target; arm and set off the payload
+            Attack, // strike drone: takeoff, one of AttackRules' ways in, dive; arm and set off the payload
             Land,   // go down and sit on the ground
             Hover,  // hold where it is
             Circle  // strike drone: round and round a point (somebody indoors)
@@ -32,7 +32,11 @@ namespace FPVDroneModClient.Bots
         private bool _hasLaunch;
         private float _startedAt;
         private AutopilotRules.StrikePhase _phase = AutopilotRules.StrikePhase.None;
-        private float _cruiseHeight = (AutopilotRules.StrikeCruiseMin + AutopilotRules.StrikeCruiseMax) * 0.5f;
+        private AttackPlan _plan;
+        private AttackPlan _asSwing;
+        private bool _forceSwing;
+        private int _stage;
+        private static AttackStyle? _lastStyle; // no drone flies the same way in as the one before it
         private bool _armed;
         private float _attackBearing;
         private bool _hasBearing;
@@ -86,8 +90,15 @@ namespace FPVDroneModClient.Bots
                     _armed = false;
                 }
                 _phase = AutopilotRules.StrikePhase.None;
-                // Cruise height and swing side vary from launch to launch (George, 2026-12-19 and 20).
-                _cruiseHeight = UnityEngine.Random.Range(AutopilotRules.StrikeCruiseMin, AutopilotRules.StrikeCruiseMax);
+                _stage = 0;
+                // Each drone gets its own way in, speed, height and weave (George, 2026-12-20).
+                if (_plan == null)
+                {
+                    var style = AttackRules.PickStyle(UnityEngine.Random.value, _lastStyle);
+                    _lastStyle = style;
+                    _plan = AttackPlan.Roll(style, () => UnityEngine.Random.value);
+                    Plugin.Logger?.LogInfo($"Bot strike drone: {style} attack, speed {_plan.Speed:F2}");
+                }
                 _radius = ApproachRules.Radius(AutopilotRules.FlatDistance(from, target));
                 if (!_hasBearing)
                 {
@@ -106,6 +117,7 @@ namespace FPVDroneModClient.Bots
         {
             _attackBearing = ApproachRules.AttackBearing(direction, spreadDegrees, UnityEngine.Random.Range(-1f, 1f));
             _hasBearing = true;
+            _forceSwing = spreadDegrees < AttackRules.ForceSwingSpread;
         }
 
         public void Circle(Vector3 centre, float radius, float height)
@@ -245,8 +257,9 @@ namespace FPVDroneModClient.Bots
             }
 
             // Attack.
+            var plan = _forceSwing ? _asSwing ?? (_asSwing = _plan.AsSwing()) : _plan;
             var elapsed = Time.time - _startedAt;
-            _phase = AutopilotRules.NextPhase(_phase, _launch, at, _point, elapsed, _cruiseHeight, _attackBearing, _radius);
+            _phase = AttackRules.NextPhase(plan, _phase, ref _stage, _launch, at, _point, elapsed, _attackBearing, _radius);
             if (_phase == AutopilotRules.StrikePhase.Done)
             {
                 fpv.BotHold();
@@ -254,9 +267,16 @@ namespace FPVDroneModClient.Bots
             }
 
             var distance = Vector3.Distance(at, _point);
-            var aim = AutopilotRules.StrikeAim(_phase, _launch, at, _point, _cruiseHeight, _attackBearing, _radius);
-            _input = AutopilotRules.StrikeInput(_phase);
-            _aimYaw = AutopilotRules.AimYaw(aim);
+            var ground = fpv.HeightNow < GroundKnown ? at.y - fpv.HeightNow : Mathf.Min(_launch.y, _point.y) - 1f;
+            var heading = AttackRules.Goal(plan, _phase, _stage, _launch, at, _point, ground, elapsed, _attackBearing, _radius);
+            _input = AttackRules.Input(plan, _phase, _stage, at, heading, _point, elapsed);
+            var aim = AttackRules.Aim(_phase, at, heading);
+            var yaw = AutopilotRules.AimYaw(aim);
+            if (plan.Style == AttackStyle.LowRun && _phase == AutopilotRules.StrikePhase.Cruise && _stage == 0 && Blocked(at, yaw))
+                yaw += AttackRules.Avoid(ref _input, true, Blocked(at, yaw + AttackRules.AvoidTurn), Blocked(at, yaw - AttackRules.AvoidTurn));
+            // The nose comes round like a pilot's, not in one snap.
+            var rate = _phase == AutopilotRules.StrikePhase.Dive ? AttackRules.DiveTurnRate : AttackRules.TurnRate;
+            _aimYaw = AttackRules.TurnToward(_aimYaw, yaw, rate * Time.deltaTime);
             fpv.BotSteer(_input, _aimYaw, AutopilotRules.AimPitch(aim));
 
             if (fpv.Armable is TriggerPayload airburst)
@@ -272,6 +292,16 @@ namespace FPVDroneModClient.Bots
                 payload.ToggleArmed();
                 _armed = payload.IsArmed;
             }
+        }
+
+        private const float GroundKnown = 60f; // m: further than this below, the controller saw no ground
+
+        // A tree or a wall within AttackRules.LookAhead this way.
+        private static bool Blocked(Vector3 at, float yaw)
+        {
+            var direction = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
+            return Physics.SphereCast(at, 0.5f, direction, out _, AttackRules.LookAhead,
+                LayersMaskController.HighPolyWithTerrainMask, QueryTriggerInteraction.Ignore);
         }
 
         // Feeds the stuck check (every StuckSeconds) and, once stuck, steers straight up and forward at the nose-up
