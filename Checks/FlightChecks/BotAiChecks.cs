@@ -125,13 +125,73 @@ static class BotAiChecks
         Check.That("aim: in the dive it points at the target", AutopilotRules.Direction(new Vector3(130, 20, 0), target) == AttackRules.Aim(P.Dive, new Vector3(130, 20, 0), target));
         Check.That("aim: turns at a rate, the short way", Near(AttackRules.TurnToward(0f, East, 0.5f), 0.5f) && Near(AttackRules.TurnToward(0f, -East, 0.5f), -0.5f) && Near(AttackRules.TurnToward(0f, 0.2f, 0.5f), 0.2f));
 
-        var ahead = new FlightInput { Forward = 0.8f, Side = 0.5f };
-        Check.That("low run: nothing ahead, carries on", AttackRules.Avoid(ref ahead, false, false, false) == 0f && ahead.Forward == 0.8f);
-        Check.That("low run: steers round to the clear side", AttackRules.Avoid(ref ahead, true, false, true) > 0f && AttackRules.Avoid(ref ahead, true, true, false) < 0f);
-        AttackRules.Avoid(ref ahead, true, true, true);
-        Check.That("low run: boxed in, slows and hops over", ahead.Forward <= 0.25f && ahead.Climb == 1f && ahead.Side == 0f);
 
         Check.That("attack: the timeout ends it", Next(swing, P.Dive, new Vector3(130, 20, 0), AutopilotRules.StrikeTimeoutSeconds) == P.Done && Next(swing, P.Done, new Vector3(130, 20, 0), 1f) == P.Done);
+    }
+
+    // George, 2026-12-20: the drone got stuck and would not path round things.
+    static void Avoiding()
+    {
+        var east = Vector3.right;
+        bool Within(Vector3 a, Vector3 b, float degrees) => Vector3.Dot(a.normalized, b.normalized) > Mathf.Cos(degrees * Mathf.Deg2Rad);
+
+        var side = 0;
+        Check.That("avoid: a clear path is left alone", Avoidance.Steer(east, _ => false, ref side) == east && side == 0);
+
+        var round = Avoidance.Steer(east, d => Within(d, east, 20f), ref side);
+        Check.That("avoid: goes round a tree, level and close to the line", !Within(round, east, 20f) && Within(round, east, 45f) && Mathf.Abs(round.y) < 0.01f);
+
+        var went = side;
+        var again = Avoidance.Steer(east, d => Within(d, east, 20f), ref side);
+        Check.That("avoid: keeps to the side it chose", went != 0 && side == went && again == round);
+
+        var otherSide = Avoidance.Steer(east, d => Within(d, east, 20f) || Within(d, round, 20f), ref side);
+        Check.That("avoid: that side shut too, takes the other", side == -went && Mathf.Abs(otherSide.y) < 0.01f && Vector3.Dot(otherSide, round) < Vector3.Dot(otherSide, east));
+
+        side = 0;
+        var over = Avoidance.Steer(east, d => d.y < 0.4f, ref side);
+        Check.That("avoid: a wall too wide to go round, goes over", over.y >= 0.4f && over.x > 0f);
+
+        side = 0;
+        var up50 = new Vector3(Mathf.Cos(50f * Mathf.Deg2Rad), Mathf.Sin(50f * Mathf.Deg2Rad), 0f);
+        var under = Avoidance.Steer(up50, d => d.y > 0.2f, ref side);
+        Check.That("avoid: climbing under a roof, flies out level first", Mathf.Abs(under.y) < 0.01f && under.x > 0.99f);
+
+        Check.That("avoid: shut in on every side, goes straight up", Avoidance.Steer(east, d => d.y < 0.99f, ref side) == Vector3.up && Avoidance.Steer(east, _ => true, ref side) == Vector3.up);
+
+        Check.That("avoid: looks further the faster it goes", Avoidance.LookDistance(2f, 100f, false) == 8f && Near(Avoidance.LookDistance(20f, 100f, false), 18f) && Avoidance.LookDistance(40f, 100f, false) == 26f);
+        Check.That("avoid: in the dive, never looks past the target", Near(Avoidance.LookDistance(30f, 12f, true), 10f));
+        Check.That("avoid: commits to the hit when close, or after 6 s of getting round things", Avoidance.ShouldAvoid(true, 20f, 0f) && !Avoidance.ShouldAvoid(true, 8f, 0f) && !Avoidance.ShouldAvoid(true, 20f, 6f) && Avoidance.ShouldAvoid(false, 5f, 60f));
+
+        var cruise = new FlightInput { Forward = 0.9f, Side = 0.6f, Climb = -0.4f, Boost = true };
+        var level = Avoidance.Detour(cruise, new Vector3(1, 0, 1).normalized, 20f, 0.2f, out var yaw, out var pitch);
+        Check.That("avoid: flies the detour slower, without weave or boost", level.Forward == 0.5f && level.Side == 0f && level.Climb == 0f && !level.Boost && Near(yaw, Mathf.PI / 4f) && Near(pitch, 0f));
+        Check.That("avoid: slower still with it right in front", Avoidance.Detour(cruise, east, 4f, 0f, out _, out _).Forward == 0.25f);
+        var lift = Avoidance.Detour(cruise, Vector3.up, 4f, 0.2f, out yaw, out pitch);
+        Check.That("avoid: straight up is Space with no forward, the nose held", lift.Forward == 0f && lift.Climb == 1f && yaw == 0.2f && pitch == 0f);
+        Check.That("avoid: going over holds Space", Avoidance.Detour(cruise, new Vector3(1, 1, 0).normalized, 20f, 0f, out _, out pitch).Climb == 1f && pitch > 0f);
+
+        var ahead = Avoidance.Heading(new FlightInput { Forward = 1f }, Mathf.PI / 2f, 0f);
+        var climbing = Avoidance.Heading(new FlightInput { Forward = 0.5f, Climb = 0.6f }, Mathf.PI / 2f, 34f * Mathf.Deg2Rad);
+        Check.That("avoid: probes the way it will really fly, climb and all", Within(ahead, east, 1f) && climbing.y > Mathf.Sin(45f * Mathf.Deg2Rad) && climbing.x > 0f);
+
+        Check.That("stuck: straight up when the sky is open", Avoidance.Escape(d => d.y > 0.99f ? 30f : 5f) == Vector3.up);
+        var away = Avoidance.Escape(d => d.x < -0.7f ? 20f : 0.3f);
+        Check.That("stuck: under a roof, backs out toward the open side", away.x < -0.7f);
+        Check.That("stuck: shut in everywhere, still tries up", Avoidance.Escape(_ => 0.2f) == Vector3.up);
+
+        var spot = Vector3.zero;
+        var count = 0;
+        var gaveUp = 0;
+        for (var i = 1; i <= 4; i++)
+        {
+            if (Avoidance.StuckAgain(ref spot, new Vector3(i * 0.5f, 0, 0), ref count))
+                gaveUp = i;
+        }
+        Check.That("stuck: gives up the fourth time in the same place", gaveUp == 4);
+        Check.That("stuck: a new place starts the count over", !Avoidance.StuckAgain(ref spot, new Vector3(40, 0, 0), ref count) && count == 1);
+
+        Check.That("bot drone: a strike drone once flown is done, the recon drone can be taken again", AutopilotRules.CanTakeAgain(false, true) && AutopilotRules.CanTakeAgain(true, false) && !AutopilotRules.CanTakeAgain(true, true));
     }
 
     public static void Run()
@@ -174,6 +234,7 @@ static class BotAiChecks
         Check.That("circle: keeps its radius and height and moves round", Near(AutopilotRules.FlatDistance(ring, centre), 25f) && Near(ring.y, 18f) && Mathf.Abs(FlightMath.AngleDelta(Mathf.PI, ApproachRules.Bearing(centre, ring))) > 0.3f);
 
         Attacks();
+        Avoiding();
 
 
         Check.That("strike: contact payload armed on the way in, once", AutopilotRules.ShouldArm(false, P.Dive, 30f) && !AutopilotRules.ShouldArm(true, P.Dive, 30f));
@@ -194,10 +255,9 @@ static class BotAiChecks
         Check.That("strike: the climb-out is the steepest the model allows (34 degrees)", AutopilotRules.StrikeClimbPitchDegrees == 34f && AutopilotRules.StrikeClimbPitchDegrees == FlightAim.PitchMax * Mathf.Rad2Deg);
         Check.That("unstick: a drone told to move that got nowhere is stuck", AutopilotRules.Stuck(Vector3.zero, new Vector3(0.5f, 0f, 0f), true, true, false) && !AutopilotRules.Stuck(Vector3.zero, new Vector3(0f, 2f, 0f), true, true, false));
         Check.That("unstick: not stuck when not told to move, unpowered or on the ground", !AutopilotRules.Stuck(Vector3.zero, Vector3.zero, false, true, false) && !AutopilotRules.Stuck(Vector3.zero, Vector3.zero, true, false, false) && !AutopilotRules.Stuck(Vector3.zero, Vector3.zero, true, true, true));
-        Check.That("unstick: climbs at the nose-up limit with W and Space, 8 m or 2.5 s", AutopilotRules.UnstickPitch == FlightAim.PitchMax && AutopilotRules.UnstickInput.Forward == 1f && AutopilotRules.UnstickInput.Climb == 1f && AutopilotRules.UnstickClimb == 8f && AutopilotRules.UnstickSeconds == 2.5f && AutopilotRules.StuckSeconds == 0.8f && AutopilotRules.StuckDistance == 0.8f);
         string autoSrc = File.ReadAllText(Src + "Bots/BotDroneAutopilot.cs");
         string droneRefs = File.ReadAllText(Src + "Components/Base/BaseDroneController.cs");
-        Check.That("unstick: the autopilot checks the rules and logs a stuck drone", autoSrc.Contains("AutopilotRules.Stuck(_stuckAt, at, _input.Moving, powered, fpv.Grounded)") && autoSrc.Contains("AutopilotRules.UnstickInput, _aimYaw, AutopilotRules.UnstickPitch") && autoSrc.Contains("Drone stuck at"));
+        Check.That("unstick: the autopilot checks the rules and logs a stuck drone", autoSrc.Contains("AutopilotRules.Stuck(_stuckAt, at, _input.Moving, powered, fpv.Grounded)") && autoSrc.Contains("Drone stuck at"));
         // ---- Bullet box, on-screen box and sound (George, 2026-12-20: 834e4ab's grown meshes could not be hit) ----
         var size = ViewRules.HitboxSize(new Vector3(0.33f, 0.35f, 0.034f), Vector3.one);
         Check.That("hitbox: twice the body, at least 20 cm thick", Near(size.x, 0.66f) && Near(size.y, 0.70f) && Near(size.z, 0.2f));
@@ -250,7 +310,11 @@ static class BotAiChecks
         Check.That("autopilot: its own try/catch, logged once", autopilot.Contains("catch (Exception ex)") && autopilot.Contains("Bot drone autopilot stopped"));
         Check.That("autopilot: strike follows the rules", autopilot.Contains("AttackRules.NextPhase(") && autopilot.Contains("AttackRules.Input(") && autopilot.Contains("AutopilotRules.ShouldArm(") && autopilot.Contains("AutopilotRules.ShouldDetonateAirburst("));
         Check.That("autopilot: rolls a new attack for each drone, not the last one again", autopilot.Contains("AttackRules.PickStyle(UnityEngine.Random.value, _lastStyle)") && autopilot.Contains("AttackPlan.Roll(") && autopilot.Contains("AttackRules.Goal(") && autopilot.Contains("AttackRules.Aim("));
-        Check.That("autopilot: turns smoothly and steers round things on a low run", autopilot.Contains("AttackRules.TurnToward(") && autopilot.Contains("AttackRules.Avoid(") && autopilot.Contains("Physics.SphereCast("));
+        Check.That("autopilot: turns smoothly", autopilot.Contains("AttackRules.TurnToward("));
+        Check.That("autopilot: every order looks ahead for what would stop the drone", autopilot.Contains("Avoidance.Steer(") && autopilot.Contains("Physics.SphereCast(") && autopilot.Contains("Physics.Raycast(") && autopilot.Contains("Physics.GetIgnoreLayerCollision(") && autopilot.Contains("LayersMaskController.PlayerMask"));
+        Check.That("autopilot: stuck, it heads for open space and gives up in the end", autopilot.Contains("Avoidance.Escape(") && autopilot.Contains("Avoidance.StuckAgain(") && autopilot.Contains("giving it up"));
+        Check.That("autopilot: a newly taken drone starts clean", autopilot.Contains("_plan = null;"));
+        Check.That("bot pilot: a strike drone a bot has flown is never taken again", pilot.Contains("AutopilotRules.CanTakeAgain(") && pilot.Contains("Flown.Add("));
         Check.That("autopilot: a tight direction (the dive on a doorway) is a plain swing", autopilot.Contains("_forceSwing = spreadDegrees < AttackRules.ForceSwingSpread"));
         Check.That("autopilot: circles by the rules", autopilot.Contains("ApproachRules.CircleGoal("));
         Check.That("autopilot: recon steers by the rules", autopilot.Contains("AutopilotRules.ReconStick(") && autopilot.Contains("AutopilotRules.ReconClimb("));

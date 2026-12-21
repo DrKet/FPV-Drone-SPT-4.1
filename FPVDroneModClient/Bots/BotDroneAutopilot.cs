@@ -45,12 +45,19 @@ namespace FPVDroneModClient.Bots
         private float _circleHeight;
         private bool _failed;
 
-        // Getting unstuck (George, 2026-12-20: caught on trees after launch).
+        // Going round things and getting unstuck (George, 2026-12-20: it got stuck and would not path round them).
         private FlightInput _input;
         private Vector3 _stuckAt;
         private float _nextStuckCheck;
         private float _unstickUntil;
-        private float _unstickTop;
+        private Vector3 _escape;
+        private Vector3 _escapeFrom;
+        private Vector3 _snagSpot;
+        private int _snags;
+        private bool _gaveUp;
+        private int _side;
+        private float _detourSeconds;
+        private int _solid; // the layers that stop this drone
 
         /// <summary>For reading a raid: the order and, for an attack, its phase ("Attack:Dive").</summary>
         public string StateName
@@ -69,6 +76,42 @@ namespace FPVDroneModClient.Bots
             _drone = drone;
             _order = Order.None;
             _failed = false;
+            // A newly taken drone starts clean: a pooled object may still hold the last one's flight.
+            _plan = null;
+            _asSwing = null;
+            _forceSwing = false;
+            _phase = AutopilotRules.StrikePhase.None;
+            _stage = 0;
+            _hasLaunch = false;
+            _hasBearing = false;
+            _armed = false;
+            _input = default;
+            _nextStuckCheck = 0f;
+            _unstickUntil = 0f;
+            _snags = 0;
+            _gaveUp = false;
+            _side = 0;
+            _detourSeconds = 0f;
+            _solid = SolidLayers(drone);
+        }
+
+        // What physically stops this drone, from the game's own collision table, plus the world's solid geometry.
+        // Not players: the drone is meant to hit them.
+        private static int SolidLayers(BaseDroneController drone)
+        {
+            int world = LayersMaskController.HighPolyWithTerrainNoGrassMask;
+            var mask = world;
+            foreach (var own in drone.GetComponentsInChildren<Collider>())
+            {
+                if (own.isTrigger)
+                    continue;
+                for (var layer = 0; layer < 32; layer++)
+                {
+                    if (!Physics.GetIgnoreLayerCollision(own.gameObject.layer, layer))
+                        mask |= 1 << layer;
+                }
+            }
+            return mask & ~(int)LayersMaskController.PlayerMask;
         }
 
         public void FlyTo(Vector3 point, float turn)
@@ -91,6 +134,8 @@ namespace FPVDroneModClient.Bots
                 }
                 _phase = AutopilotRules.StrikePhase.None;
                 _stage = 0;
+                _detourSeconds = 0f;
+                _gaveUp = false;
                 // Each drone gets its own way in, speed, height and weave (George, 2026-12-20).
                 if (_plan == null)
                 {
@@ -233,7 +278,14 @@ namespace FPVDroneModClient.Bots
                 return;
             }
 
-            // Stuck on a tree or a wall: climb straight out for a moment, then carry on with the order.
+            // Given up: hold where it is until whoever flies it lands it.
+            if (_gaveUp)
+            {
+                fpv.BotHold();
+                return;
+            }
+
+            // Stuck on a tree or a wall: head for open space for a moment, then carry on with the order.
             if (Unstick(fpv, at))
                 return;
 
@@ -272,12 +324,9 @@ namespace FPVDroneModClient.Bots
             _input = AttackRules.Input(plan, _phase, _stage, at, heading, _point, elapsed);
             var aim = AttackRules.Aim(_phase, at, heading);
             var yaw = AutopilotRules.AimYaw(aim);
-            if (plan.Style == AttackStyle.LowRun && _phase == AutopilotRules.StrikePhase.Cruise && _stage == 0 && Blocked(at, yaw))
-                yaw += AttackRules.Avoid(ref _input, true, Blocked(at, yaw + AttackRules.AvoidTurn), Blocked(at, yaw - AttackRules.AvoidTurn));
-            // The nose comes round like a pilot's, not in one snap.
-            var rate = _phase == AutopilotRules.StrikePhase.Dive ? AttackRules.DiveTurnRate : AttackRules.TurnRate;
-            _aimYaw = AttackRules.TurnToward(_aimYaw, yaw, rate * Time.deltaTime);
-            fpv.BotSteer(_input, _aimYaw, AutopilotRules.AimPitch(aim));
+            var diving = _phase == AutopilotRules.StrikePhase.Dive;
+            Fly(fpv, at, _input, yaw, AutopilotRules.AimPitch(aim), diving ? distance : float.MaxValue, diving,
+                diving ? AttackRules.DiveTurnRate : AttackRules.TurnRate);
 
             if (fpv.Armable is TriggerPayload airburst)
             {
@@ -296,24 +345,58 @@ namespace FPVDroneModClient.Bots
 
         private const float GroundKnown = 60f; // m: further than this below, the controller saw no ground
 
-        // A tree or a wall within AttackRules.LookAhead this way.
-        private static bool Blocked(Vector3 at, float yaw)
+        // Flies the input along this aim, or round whatever is in the way (Avoidance).
+        private void Fly(FPVDroneController fpv, Vector3 at, FlightInput input, float yaw, float pitch, float toGoal,
+            bool diving, float turnRate)
         {
-            var direction = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
-            return Physics.SphereCast(at, 0.5f, direction, out _, AttackRules.LookAhead,
-                LayersMaskController.HighPolyWithTerrainMask, QueryTriggerInteraction.Ignore);
+            _input = input;
+            var detour = false;
+            if (Avoidance.ShouldAvoid(diving, toGoal, _detourSeconds))
+            {
+                var speed = fpv.RigidBody ? fpv.RigidBody.velocity.magnitude : 0f;
+                var look = Avoidance.LookDistance(speed, toGoal, diving);
+                var wanted = Avoidance.Heading(input, yaw, pitch);
+                var way = Avoidance.Steer(wanted, direction => Clearance(at, direction, look) < look, ref _side);
+                if (way != wanted)
+                {
+                    detour = true;
+                    _input = Avoidance.Detour(input, way, Clearance(at, wanted, look), _aimYaw, out yaw, out pitch);
+                    turnRate = AttackRules.DiveTurnRate;
+                }
+            }
+            if (detour && diving)
+                _detourSeconds += Time.deltaTime;
+
+            // The nose comes round like a pilot's, not in one snap.
+            _aimYaw = AttackRules.TurnToward(_aimYaw, yaw, turnRate * Time.deltaTime);
+            fpv.BotSteer(_input, _aimYaw, pitch);
         }
 
-        // Feeds the stuck check (every StuckSeconds) and, once stuck, steers straight up and forward at the nose-up
-        // limit with Space held until it has climbed UnstickClimb above where it stuck, or UnstickSeconds pass. True
-        // while the unstick is in charge of the drone.
+        // Metres to the first thing that would stop the drone this way, no further than max. A sphere cast does not
+        // report what it starts against, so a thin ray goes with it for a surface the drone is already touching.
+        private float Clearance(Vector3 at, Vector3 direction, float max)
+        {
+            if (max <= 0f)
+                return max;
+            var clear = Physics.Raycast(at, direction, out var line, max, _solid, QueryTriggerInteraction.Ignore)
+                ? line.distance
+                : max;
+            return Physics.SphereCast(at, Avoidance.Radius, direction, out var wide, clear, _solid,
+                QueryTriggerInteraction.Ignore)
+                ? wide.distance
+                : clear;
+        }
+
+        // Feeds the stuck check (every StuckSeconds) and, once stuck, flies for the most open space until it is
+        // Avoidance.SameSpot clear or UnstickSeconds pass. Caught too often in one place, it gives up. True while the
+        // unstick is in charge of the drone.
         private bool Unstick(FPVDroneController fpv, Vector3 at)
         {
             if (_unstickUntil > Time.time)
             {
-                if (at.y < _unstickTop)
+                if (Vector3.Distance(at, _escapeFrom) < Avoidance.SameSpot)
                 {
-                    fpv.BotSteer(AutopilotRules.UnstickInput, _aimYaw, AutopilotRules.UnstickPitch);
+                    SteerOut(fpv);
                     return true;
                 }
                 _unstickUntil = 0f;
@@ -324,10 +407,21 @@ namespace FPVDroneModClient.Bots
                 var powered = !fpv.MotorCut && !fpv.IsAboutToBeDestroyed;
                 if (_nextStuckCheck > 0f && AutopilotRules.Stuck(_stuckAt, at, _input.Moving, powered, fpv.Grounded))
                 {
+                    _nextStuckCheck = 0f;
+                    var where = $"({at.x:F1}, {at.y:F1}, {at.z:F1})";
+                    if (Avoidance.StuckAgain(ref _snagSpot, at, ref _snags))
+                    {
+                        _gaveUp = true;
+                        _phase = AutopilotRules.StrikePhase.Done;
+                        Plugin.Logger?.LogInfo($"Drone stuck at {where} again: giving it up");
+                        fpv.BotHold();
+                        return true;
+                    }
+                    _escape = Avoidance.Escape(direction => Clearance(at, direction, 15f));
+                    _escapeFrom = at;
                     _unstickUntil = Time.time + AutopilotRules.UnstickSeconds;
-                    _unstickTop = at.y + AutopilotRules.UnstickClimb;
-                    Plugin.Logger?.LogInfo($"Drone stuck at ({at.x:F1}, {at.y:F1}, {at.z:F1}): climbing out");
-                    fpv.BotSteer(AutopilotRules.UnstickInput, _aimYaw, AutopilotRules.UnstickPitch);
+                    Plugin.Logger?.LogInfo($"Drone stuck at {where}: heading {(_escape == Vector3.up ? "up" : "out")} ({_escape.x:F1}, {_escape.y:F1}, {_escape.z:F1}); {Around(at)}");
+                    SteerOut(fpv);
                     return true;
                 }
                 _stuckAt = at;
@@ -336,12 +430,30 @@ namespace FPVDroneModClient.Bots
             return false;
         }
 
+        private void SteerOut(FPVDroneController fpv)
+        {
+            _input = Avoidance.Detour(default, _escape, Avoidance.CommitDistance, _aimYaw, out var yaw, out var pitch);
+            _aimYaw = yaw;
+            fpv.BotSteer(_input, yaw, pitch);
+        }
+
+        // For reading a raid: the nearest thing around a snag and its layer.
+        private string Around(Vector3 at)
+        {
+            var near = Physics.OverlapSphere(at, 1.5f, _solid, QueryTriggerInteraction.Ignore);
+            foreach (var thing in near)
+            {
+                if (_drone != null && !thing.transform.IsChildOf(_drone.transform))
+                    return $"next to {thing.name} ({LayerMask.LayerToName(thing.gameObject.layer)})";
+            }
+            return "nothing within 1.5 m";
+        }
+
         private void Aim(FPVDroneController fpv, Vector3 at, Vector3 goal, FlightInput input)
         {
             var direction = AutopilotRules.Direction(at, goal);
-            _input = input;
-            _aimYaw = AutopilotRules.AimYaw(direction);
-            fpv.BotSteer(input, _aimYaw, AutopilotRules.AimPitch(direction));
+            Fly(fpv, at, input, AutopilotRules.AimYaw(direction), AutopilotRules.AimPitch(direction), float.MaxValue,
+                false, AttackRules.TurnRate);
         }
 
         private void ZeroSticks()

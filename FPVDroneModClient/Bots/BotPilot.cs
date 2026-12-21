@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using EFT;
 using EFT.InventoryLogic;
 using FPVDroneModClient.Components;
@@ -24,6 +25,9 @@ namespace FPVDroneModClient.Bots
         // George, 2026-12-20: full volume within ViewRules.SoundMinDistance and silent from the hearing range of the
         // drone's type on (ViewRules.Volume); Unity's logarithmic rolloff stayed faint everywhere past maxDistance.
 
+        // The strike drones bots have flown, by item id (the game pools the objects): never taken again.
+        private static readonly HashSet<string> Flown = new HashSet<string>();
+
         // The drone this player dropped that is out in the world, or null. Either type: the signaller's recon drone,
         // or the operator's strike drone.
         public static Component FindDropped(IPlayer pilot)
@@ -32,7 +36,8 @@ namespace FPVDroneModClient.Bots
             foreach (BaseDroneController dc in BotDroneListener.ActiveDrones)
             {
                 if (dc && !dc.IsInInventory && !dc.IsAboutToBeDestroyed
-                    && dc.Owner != null && dc.Owner.ProfileId == pilot.ProfileId)
+                    && dc.Owner != null && dc.Owner.ProfileId == pilot.ProfileId
+                    && AutopilotRules.CanTakeAgain(dc is FPVDroneController, dc.Item != null && Flown.Contains(dc.Item.Id)))
                 {
                     return dc;
                 }
@@ -67,6 +72,8 @@ namespace FPVDroneModClient.Bots
                 Quiet(fpv.DroneSoundController, ViewRules.StrikeHearing);
                 Hitbox.AddBulletBox(fpv);
                 fpv.SignalController.DistanceStrength = 1f;
+                if (fpv.Item != null)
+                    Flown.Add(fpv.Item.Id);
                 fpv.BotHold();
                 Prepare(fpv);
                 return true;

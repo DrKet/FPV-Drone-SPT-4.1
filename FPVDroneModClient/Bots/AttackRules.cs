@@ -69,8 +69,6 @@ namespace FPVDroneModClient.Bots
         public const float WeaveFade = 15f;
         public const float TurnRate = 130f * Mathf.Deg2Rad;     // how fast the aim swings round, a second
         public const float DiveTurnRate = 220f * Mathf.Deg2Rad;
-        public const float AvoidTurn = 40f * Mathf.Deg2Rad;
-        public const float LookAhead = 14f;       // m the low run looks for trees and walls
 
         /// <summary>One of the four at random (0 to 1), never the last one again.</summary>
         public static AttackStyle PickStyle(float random, AttackStyle? last)
@@ -246,23 +244,6 @@ namespace FPVDroneModClient.Bots
         public static float TurnToward(float current, float wanted, float maxStep)
         {
             return FlightMath.WrapPi(current + Mathf.Clamp(FlightMath.AngleDelta(current, wanted), -maxStep, maxStep));
-        }
-
-        /// <summary>
-        /// A tree or a wall ahead on a low run: the yaw to add to get round it, or (boxed in) slow down and hop over.
-        /// </summary>
-        public static float Avoid(ref FlightInput input, bool ahead, bool rightBlocked, bool leftBlocked)
-        {
-            if (!ahead)
-                return 0f;
-            if (!rightBlocked)
-                return AvoidTurn;
-            if (!leftBlocked)
-                return -AvoidTurn;
-            input.Forward = 0.2f;
-            input.Side = 0f;
-            input.Climb = 1f;
-            return 0f;
         }
     }
 }

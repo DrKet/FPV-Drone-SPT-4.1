@@ -117,22 +117,21 @@ namespace FPVDroneModClient.Bots
         /// <summary>Moving less than this (m) in that time while told to move counts as stuck.</summary>
         public const float StuckDistance = 0.8f;
 
-        /// <summary>How far (m) up the unstick climbs before going back to the order.</summary>
-        public const float UnstickClimb = 8f;
-
-        /// <summary>Give up on the unstick climb after this (s).</summary>
+        /// <summary>Give up on one go at getting out after this (s).</summary>
         public const float UnstickSeconds = 2.5f;
-
-        /// <summary>The aim pitch for climbing out: the model's nose-up limit.</summary>
-        public const float UnstickPitch = FlightAim.PitchMax;
-
-        /// <summary>Held while climbing out of a snag: W and Space, at the nose-up limit.</summary>
-        public static FlightInput UnstickInput => new FlightInput { Forward = 1f, Climb = 1f };
 
         /// <summary>Stuck: it was told to move and got less than <see cref="StuckDistance"/> further since the last check.</summary>
         public static bool Stuck(Vector3 from, Vector3 to, bool wantsToMove, bool powered, bool grounded)
         {
             return wantsToMove && powered && !grounded && (to - from).magnitude < StuckDistance;
+        }
+
+        /// <summary>
+        /// A bot takes a strike drone once: one it has flown is lying where it got stuck, landed or was shot down.
+        /// </summary>
+        public static bool CanTakeAgain(bool strikeDrone, bool flownBefore)
+        {
+            return !(strikeDrone && flownBefore);
         }
 
         /// <summary>Arming a contact payload: only in the dive, once, within <see cref="StrikeArmDistance"/>.</summary>

@@ -10,14 +10,8 @@ of horizontal flight below 20 m of height, most of it at trunk and branch level.
 - `StrikeClimbPitchDegrees` 25 -> **34** (the model's nose-up limit, `FlightAim.PitchMax`). Since the slower flight
   path (2026-12-20, docs/bot-drone-ai.md) the takeoff input is `Forward = 0.5, Climb = 0.6`: the same steep path out
   of the trees at a little over half the speed.
-- **Unstick** (all FPV orders, `BotDroneAutopilot.Unstick` + `AutopilotRules.Stuck`): every `StuckSeconds` 0.8 s the
-  autopilot compares the drone's position with the last check. If it was told to move (`FlightInput.Moving`), is
-  powered (not `MotorCut`, not destroyed) and not grounded, and moved less than `StuckDistance` 0.8 m, it is stuck
-  on something (a trunk, a wall, a cranny): the autopilot aims straight along the model's nose-up limit
-  (`UnstickPitch` = `FlightAim.PitchMax`) with `UnstickInput` (W + Space), keeping the heading it had, until it has
-  climbed `UnstickClimb` 8 m above where it stuck or `UnstickSeconds` 2.5 s pass, then goes back to the order.
-  Log: `Drone stuck at (x, y, z): climbing out`. Hovering and landed drones are never "stuck" (no move input, or
-  grounded); `Land` is excluded.
+- **Unstick** (all FPV orders): replaced 2026-12-20. Pushing forward and up held a drone against a wall or under a
+  roof. See "Going round things, and getting unstuck" in docs/bot-drone-ai.md.
 
 ## Bullet box (bots' drones)
 

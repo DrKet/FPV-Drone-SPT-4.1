@@ -14,6 +14,7 @@
     <Compile Include="..\..\FPVDroneModClient\Bots\AutopilotRules.cs" Link="Bots\AutopilotRules.cs" />
     <Compile Include="..\..\FPVDroneModClient\Bots\ApproachRules.cs" Link="Bots\ApproachRules.cs" />
     <Compile Include="..\..\FPVDroneModClient\Bots\AttackRules.cs" Link="Bots\AttackRules.cs" />
+    <Compile Include="..\..\FPVDroneModClient\Bots\Avoidance.cs" Link="Bots\Avoidance.cs" />
     <Compile Include="..\..\FPVDroneModClient\Helpers\ViewRules.cs" Link="Helpers\ViewRules.cs" />
     <Reference Include="UnityEngine.CoreModule">
       <HintPath>$(SptPath)\EscapeFromTarkov_Data\Managed\UnityEngine.CoreModule.dll</HintPath>

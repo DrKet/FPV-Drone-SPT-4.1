@@ -28,7 +28,7 @@ A bullet makes an FPV drone's payload a dud and cuts its motors (`CutMotors`), s
   | Style | The way in |
   |---|---|
   | Swing | Curves round to a side or behind; the arc's distance and height drift. 15 to 30 m up. |
-  | Low run | 3 to 6 m off the ground, steering round trees and walls, then pops up 12 m and dives. |
+  | Low run | 3 to 6 m off the ground, then pops up 12 m and dives. |
   | High drop | 38 to 52 m up, bowing out to one side, creeps nearly overhead, drops steeply. |
   | Fly-by | Passes about 15 m to one side as if it missed, carries on, loops round and hits from the far side. |
 
@@ -57,7 +57,23 @@ A bullet makes an FPV drone's payload a dud and cuts its motors (`CutMotors`), s
 
 `Steer(drone, climb, forward, side, turn)` is unchanged: the caller supplies the recon drone's sticks every tick (the
 Senezh signaller's recon drone still does this). `TakeControl` now takes either drone type, and `FindDropped` returns
-either type.
+either type, but never a strike drone a bot has already flown (tracked by item id: it is lying where it got stuck,
+landed or was shot down).
+
+## Going round things, and getting unstuck
+
+George, 2026-12-20: the drone got stuck and would not path round them. `Bots/Avoidance.cs`, every strike drone order
+that moves (takeoff, the four attacks, the dive, circling, `FlyTo`). This is looking ahead, not route finding.
+
+- **Ahead:** a cast 0.6 m wide, 8 to 26 m along the way it will really fly (further the faster it goes). Blocked, it
+  takes the closest clear way: 35 degrees to a side, over the top, level out from under something, 70 degrees, straight
+  up, wider still. It keeps to the side it chose, and flies the detour slower with no weave or boost.
+- **What counts:** every layer that physically collides with this drone's colliders, plus the solid world. Not players.
+- **In the dive:** it never looks past the target; within 8 m, or after 6 s of getting round things, it goes anyway.
+- **Stuck** (told to move, 0.8 m in 0.8 s): straight up if there is 10 m of room, else the most open of 16
+  directions, until 6 m clear or 2.5 s. Caught a fourth time within 6 m it gives up: the attack reads `Attack:Done`
+  and Senezh lands it.
+- Log: `Drone stuck at (x, y, z): heading out (dir); next to <thing> (<layer>)`, `... again: giving it up`.
 
 ## Recon drone rules (moved here from Senezh)
 
@@ -78,15 +94,16 @@ with `FlyTo` gets the same flight the signaller's drone has.
 ## Checks
 
 `Checks/FlightChecks/BotAiChecks.cs`: the recon stick/climb cases; the four attacks (their legs, goals, inputs, weave,
-boost, the timeout), arm and airburst distances, aim limits and turn rate, the low run's tree avoidance, landing push,
+boost, the timeout), arm and airburst distances, aim limits and turn rate, avoidance and escape, landing push,
 the bullet box, screen box and sound numbers, and source checks of the game-side code. Run: `dotnet run -c Release` in
-`Checks/FlightChecks` (261 checks in all).
+`Checks/FlightChecks` (282 checks in all).
 
 ## Not yet seen in a raid
 
 - The four attacks have pure-rule checks and were flown in a throwaway simulation with the mod's flight math over flat
-  open ground (all reached a standing target). Trees, buildings and slopes are untested. Tune the numbers in
-  `AttackRules` after the first raids.
+  open ground (all reached a standing target). Tune the numbers in `AttackRules` after the first raids.
+- Avoidance was flown the same way round box obstacles (a wall, a building, a corner, a low roof, thin trees): all
+  reached the target. The game's real trees, rocks and buildings are not boxes; unseen in a raid.
 - `DropFresh` (the fresh copy for an unlimited supply) is built from the drone's own item templates and dropped
   through the game's own `ThrowItem`; it has not been run in a raid yet.
 - The recon drone does not use `FlyTo` yet: the Senezh signaller still computes its sticks with `Steer`.
