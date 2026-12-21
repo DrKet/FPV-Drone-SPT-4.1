@@ -45,5 +45,5 @@ as before. It used to vanish with no effect and no sound.
 
 Unity's logarithmic rolloff stops fading at `maxDistance` and stays faint forever, so George heard a recon drone from
 over 400 m. `BotPilot.Quiet` now sets a custom rolloff curve from `ViewRules.Volume`: full within 8 m, the usual
-1/distance falloff, and exactly 0 from 120 m for the recon drone and 200 m for the strike drone. This replaces the
+1/distance falloff, and exactly 0 from 255 m for the recon drone (George hears it to about 175 m) and 200 m for the strike drone. This replaces the
 250 m maximum above.

@@ -58,6 +58,12 @@ namespace FPVDroneModClient.Bots
         private int _side;
         private float _detourSeconds;
         private int _solid; // the layers that stop this drone
+        private readonly RaycastHit[] _hits = new RaycastHit[16];
+        private readonly float[] _distances = new float[16];
+        private readonly bool[] _own = new bool[16];
+        private Collider _nearest;   // what the last cast stopped on
+        private string _avoiding;    // what the drone is getting round, for the flight log
+        private float _nextFlightLog;
 
         /// <summary>For reading a raid: the order and, for an attack, its phase ("Attack:Dive").</summary>
         public string StateName
@@ -92,6 +98,8 @@ namespace FPVDroneModClient.Bots
             _gaveUp = false;
             _side = 0;
             _detourSeconds = 0f;
+            _avoiding = null;
+            _nextFlightLog = 0f;
             _solid = SolidLayers(drone);
         }
 
@@ -327,6 +335,7 @@ namespace FPVDroneModClient.Bots
             var diving = _phase == AutopilotRules.StrikePhase.Dive;
             Fly(fpv, at, _input, yaw, AutopilotRules.AimPitch(aim), diving ? distance : float.MaxValue, diving,
                 diving ? AttackRules.DiveTurnRate : AttackRules.TurnRate);
+            LogFlight(fpv, plan, distance);
 
             if (fpv.Armable is TriggerPayload airburst)
             {
@@ -351,6 +360,7 @@ namespace FPVDroneModClient.Bots
         {
             _input = input;
             var detour = false;
+            _avoiding = null;
             if (Avoidance.ShouldAvoid(diving, toGoal, _detourSeconds))
             {
                 var speed = fpv.RigidBody ? fpv.RigidBody.velocity.magnitude : 0f;
@@ -360,7 +370,11 @@ namespace FPVDroneModClient.Bots
                 if (way != wanted)
                 {
                     detour = true;
-                    _input = Avoidance.Detour(input, way, Clearance(at, wanted, look), _aimYaw, out yaw, out pitch);
+                    var clear = Clearance(at, wanted, look);
+                    _avoiding = _nearest != null
+                        ? $"{_nearest.name} ({LayerMask.LayerToName(_nearest.gameObject.layer)}) {clear:F1} m"
+                        : null;
+                    _input = Avoidance.Detour(input, way, clear, _aimYaw, out yaw, out pitch);
                     turnRate = AttackRules.DiveTurnRate;
                 }
             }
@@ -376,15 +390,43 @@ namespace FPVDroneModClient.Bots
         // report what it starts against, so a thin ray goes with it for a surface the drone is already touching.
         private float Clearance(Vector3 at, Vector3 direction, float max)
         {
+            _nearest = null;
             if (max <= 0f)
                 return max;
-            var clear = Physics.Raycast(at, direction, out var line, max, _solid, QueryTriggerInteraction.Ignore)
-                ? line.distance
-                : max;
-            return Physics.SphereCast(at, Avoidance.Radius, direction, out var wide, clear, _solid,
-                QueryTriggerInteraction.Ignore)
-                ? wide.distance
-                : clear;
+            var clear = First(Physics.RaycastNonAlloc(at, direction, _hits, max, _solid, QueryTriggerInteraction.Ignore), max);
+            return First(Physics.SphereCastNonAlloc(at, Avoidance.Radius, direction, _hits, clear, _solid,
+                QueryTriggerInteraction.Ignore), clear);
+        }
+
+        // The nearest of this cast's hits that is not the drone itself: its battery and warhead are colliders too.
+        private float First(int count, float max)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var other = _hits[i].collider;
+                _distances[i] = _hits[i].distance;
+                _own[i] = other.transform.IsChildOf(_drone.transform)
+                    || (_drone.RigidBody != null && other.attachedRigidbody == _drone.RigidBody);
+            }
+            var nearest = Avoidance.FirstSolid(_distances, _own, count, max);
+            for (var i = 0; nearest < max && i < count; i++)
+            {
+                if (!_own[i] && _distances[i] == nearest)
+                    _nearest = _hits[i].collider;
+            }
+            return nearest;
+        }
+
+        // Every couple of seconds, so a raid's log shows what a drone was doing.
+        private void LogFlight(FPVDroneController fpv, AttackPlan plan, float toTarget)
+        {
+            if (Time.time < _nextFlightLog)
+                return;
+            _nextFlightLog = Time.time + 2f;
+            var speed = fpv.RigidBody ? fpv.RigidBody.velocity.magnitude : 0f;
+            var height = fpv.HeightNow < GroundKnown ? $"{fpv.HeightNow:F0} m up" : "high up";
+            Plugin.Logger?.LogInfo($"Drone flight: {plan.Style} {_phase} {_stage}, {toTarget:F0} m to target, {height}, {speed:F0} m/s"
+                + (_avoiding != null ? $", going round {_avoiding}" : ""));
         }
 
         // Feeds the stuck check (every StuckSeconds) and, once stuck, flies for the most open space until it is

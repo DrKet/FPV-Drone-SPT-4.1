@@ -14,7 +14,7 @@ mod asks for it through `FPVDroneModClient.Bots.BotPilot` by reflection; nothing
 | `Components/Drone/FPVDroneController.cs` | A bot pilot now gets the mouse-aim flight model (`IsBotPiloted`, `BotSteer`, `BotHold`). |
 
 A bot-flown drone has no camera, no HUD and no keys: `DroneInput` stays disabled. The drone itself flies, drains its
-battery, makes its sound (3D from the drone, full volume within 8 m, silent from 120 m or 200 m) and takes damage as always.
+battery, makes its sound (3D from the drone, full volume within 8 m, silent from 255 m (recon, heard to about 175 m) or 200 m (strike)) and takes damage as always.
 A bullet makes an FPV drone's payload a dud and cuts its motors (`CutMotors`), so it falls; `Dud(drone)` says so.
 
 ## Orders
@@ -32,7 +32,7 @@ A bullet makes an FPV drone's payload a dud and cuts its motors (`CutMotors`), s
   | High drop | 38 to 52 m up, bowing out to one side, creeps nearly overhead, drops steeply. |
   | Fly-by | Passes about 15 m to one side as if it missed, carries on, loops round and hits from the far side. |
 
-  Common to all: a steep climb-out first (out of the trees), a speed rolled per drone (about 8.5 to 19 m/s) that
+  Common to all: a steep climb-out first (out of the trees), a speed rolled per drone (about 14 to 19 m/s) that
   comes and goes, a weave that is gone for the last 20 m, a nose that comes round at a rate instead of snapping, and a
   full-speed dive with boost for the last 25 m. A contact payload is armed only in the dive, within 30 m; an airburst
   (`TriggerPayload`) is set off within 2.5 m. After 90 s the attack is given up and the drone holds.
@@ -67,7 +67,9 @@ that moves (takeoff, the four attacks, the dive, circling, `FlyTo`). This is loo
 
 - **Ahead:** a cast 0.6 m wide, 8 to 26 m along the way it will really fly (further the faster it goes). Blocked, it
   takes the closest clear way: 35 degrees to a side, over the top, level out from under something, 70 degrees, straight
-  up, wider still. It keeps to the side it chose, and flies the detour slower with no weave or boost.
+  up, wider still. It keeps to the side it chose, and flies the detour at three quarters speed (0.4 with it within 6 m) with no weave
+  or boost. The casts skip the drone's own battery and warhead. In an attack the log gets a line every 2 s:
+  `Drone flight: Swing Cruise 0, 60 m to target, 20 m up, 17 m/s, going round <thing> (<layer>) 4.0 m`.
 - **What counts:** every layer that physically collides with this drone's colliders, plus the solid world. Not players.
 - **In the dive:** it never looks past the target; within 8 m, or after 6 s of getting round things, it goes anyway.
 - **Stuck** (told to move, 0.8 m in 0.8 s): straight up if there is 10 m of room, else the most open of 16
@@ -96,7 +98,7 @@ with `FlyTo` gets the same flight the signaller's drone has.
 `Checks/FlightChecks/BotAiChecks.cs`: the recon stick/climb cases; the four attacks (their legs, goals, inputs, weave,
 boost, the timeout), arm and airburst distances, aim limits and turn rate, avoidance and escape, landing push,
 the bullet box, screen box and sound numbers, and source checks of the game-side code. Run: `dotnet run -c Release` in
-`Checks/FlightChecks` (282 checks in all).
+`Checks/FlightChecks` (287 checks in all).
 
 ## Not yet seen in a raid
 

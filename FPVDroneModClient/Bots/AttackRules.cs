@@ -34,7 +34,7 @@ namespace FPVDroneModClient.Bots
             return new AttackPlan
             {
                 Style = style,
-                Speed = Mathf.Lerp(0.45f, 1f, random()),
+                Speed = Mathf.Lerp(0.75f, 1f, random()), // about 14 to 19 m/s (George: too slow)
                 CruiseHeight = Mathf.Lerp(AutopilotRules.StrikeCruiseMin, AutopilotRules.StrikeCruiseMax, random()),
                 LowHeight = Mathf.Lerp(3f, 6f, random()),
                 HighHeight = Mathf.Lerp(38f, 52f, random()),
@@ -204,12 +204,12 @@ namespace FPVDroneModClient.Bots
                 case Phase.Cruise:
                     var input = new FlightInput
                     {
-                        Forward = Mathf.Clamp(plan.Speed * (1f + 0.2f * Mathf.Sin(elapsed * 0.8f + plan.Phase * 1.7f)), 0.4f, 1f),
+                        Forward = Mathf.Clamp(plan.Speed * (1f + 0.2f * Mathf.Sin(elapsed * 0.8f + plan.Phase * 1.7f)), 0.7f, 1f),
                         Side = weave,
                         Climb = Mathf.Clamp((goal.y - position.y) / 4f, -1f, 1f)
                     };
                     if (plan.Style == AttackStyle.HighDrop)
-                        input.Forward = Mathf.Min(input.Forward, Mathf.Clamp(AutopilotRules.FlatDistance(position, goal) / 25f, 0.25f, 1f));
+                        input.Forward = Mathf.Min(input.Forward, Mathf.Clamp(AutopilotRules.FlatDistance(position, goal) / 25f, 0.5f, 1f));
                     if (plan.Style == AttackStyle.LowRun && stage > 0)
                     {
                         input.Forward = 0.8f;

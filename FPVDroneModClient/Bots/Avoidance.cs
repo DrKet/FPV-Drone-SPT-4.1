@@ -92,6 +92,21 @@ namespace FPVDroneModClient.Bots
             return velocity.sqrMagnitude > 0.01f ? velocity.normalized : Direction(yaw, pitch);
         }
 
+        /// <summary>
+        /// The nearest real thing among a cast's hits: not the drone's own parts, and not an overlap at distance 0
+        /// (the thin ray reports what the drone is touching).
+        /// </summary>
+        public static float FirstSolid(float[] distances, bool[] own, int count, float max)
+        {
+            var nearest = max;
+            for (var i = 0; i < count; i++)
+            {
+                if (!own[i] && distances[i] > 0f && distances[i] < nearest)
+                    nearest = distances[i];
+            }
+            return nearest;
+        }
+
         /// <summary>The input and aim that fly a detour: slower, no weave or boost.</summary>
         public static FlightInput Detour(FlightInput wanted, Vector3 direction, float clearAhead, float currentYaw,
             out float yaw, out float pitch)
@@ -108,7 +123,7 @@ namespace FPVDroneModClient.Bots
             pitch = Mathf.Clamp(Mathf.Atan2(direction.y, flat), FlightAim.PitchMin, FlightAim.PitchMax);
             return new FlightInput
             {
-                Forward = clearAhead < CloseObstacle ? 0.25f : 0.5f,
+                Forward = clearAhead < CloseObstacle ? 0.4f : 0.75f,
                 Climb = direction.y > 0.2f ? 1f : 0f
             };
         }

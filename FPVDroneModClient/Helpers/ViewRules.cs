@@ -10,7 +10,7 @@ namespace FPVDroneModClient.Helpers
         public const float BoxWorldSize = 0.7f;       // m the on-screen box stands for
         public const float BoxMinPixels = 24f;
         public const float SoundMinDistance = 8f;     // full volume within this
-        public const float ReconHearing = 120f;       // silent from here on
+        public const float ReconHearing = 255f;       // silent from here on; heard to about 175 m
         public const float StrikeHearing = 200f;
 
         /// <summary>

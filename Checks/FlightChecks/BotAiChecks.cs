@@ -14,7 +14,7 @@ static class BotAiChecks
 
     static AttackPlan Plan(AttackStyle style) => new AttackPlan
     {
-        Style = style, Speed = 0.7f, CruiseHeight = 20f, LowHeight = 4f, HighHeight = 45f,
+        Style = style, Speed = 0.85f, CruiseHeight = 20f, LowHeight = 4f, HighHeight = 45f,
         WeaveSide = 0.6f, WeaveRate = 0.4f, Phase = 0f, Side = 1f
     };
 
@@ -38,7 +38,7 @@ static class BotAiChecks
 
         var least = AttackPlan.Roll(AttackStyle.Swing, () => 0f);
         var most = AttackPlan.Roll(AttackStyle.Swing, () => 1f);
-        Check.That("attack: speed and height differ from drone to drone", Near(least.Speed, 0.45f) && Near(most.Speed, 1f) && Near(least.CruiseHeight, 15f) && Near(most.CruiseHeight, 30f));
+        Check.That("attack: speed and height differ from drone to drone", Near(least.Speed, 0.75f) && Near(most.Speed, 1f) && Near(least.CruiseHeight, 15f) && Near(most.CruiseHeight, 30f));
         Check.That("attack: low runs 3 to 6 m up, high drops 38 to 52 m", Near(least.LowHeight, 3f) && Near(most.LowHeight, 6f) && Near(least.HighHeight, 38f) && Near(most.HighHeight, 52f));
         Check.That("attack: the weave and its side differ too", Near(least.WeaveSide, 0.35f) && Near(most.WeaveSide, 0.8f) && least.Side != most.Side && least.WeaveRate < most.WeaveRate && least.Phase != most.Phase);
 
@@ -83,7 +83,7 @@ static class BotAiChecks
         Check.That("high drop: then drops", Next(high, P.Cruise, new Vector3(110, 41, 0), 8f) == P.Dive);
         Check.That("high drop: drops anyway if it never gets that high", Next(high, P.Cruise, new Vector3(110, 25, 0), 30f) == P.Dive);
         var creep = AttackRules.Input(high, P.Cruise, 0, new Vector3(108, 45, 0), over, target, 8f);
-        Check.That("high drop: creeps the last bit", creep.Forward <= 0.3f);
+        Check.That("high drop: eases off for the last bit, no crawling", creep.Forward <= 0.55f && creep.Forward >= 0.5f);
 
         // Fly past and come back.
         var by = Plan(AttackStyle.FlyBy);
@@ -112,7 +112,7 @@ static class BotAiChecks
             left = Mathf.Min(left, input.Side);
             right = Mathf.Max(right, input.Side);
         }
-        Check.That("input: the speed comes and goes on the way in", slowest >= 0.4f && fastest <= 1f && fastest - slowest > 0.2f);
+        Check.That("input: the speed comes and goes on the way in", slowest >= 0.7f && fastest <= 1f && fastest - slowest > 0.2f);
         Check.That("input: weaves both ways", left < -0.5f && right > 0.5f);
         Check.That("input: still weaving early in the dive", Mathf.Abs(In(P.Dive, 40f, 0.625f).Side) > 0.5f);
         Check.That("input: straight for the last 20 m", In(P.Dive, 20f, 0.625f).Side == 0f && In(P.Dive, 8f, 0.625f).Side == 0f);
@@ -165,8 +165,8 @@ static class BotAiChecks
 
         var cruise = new FlightInput { Forward = 0.9f, Side = 0.6f, Climb = -0.4f, Boost = true };
         var level = Avoidance.Detour(cruise, new Vector3(1, 0, 1).normalized, 20f, 0.2f, out var yaw, out var pitch);
-        Check.That("avoid: flies the detour slower, without weave or boost", level.Forward == 0.5f && level.Side == 0f && level.Climb == 0f && !level.Boost && Near(yaw, Mathf.PI / 4f) && Near(pitch, 0f));
-        Check.That("avoid: slower still with it right in front", Avoidance.Detour(cruise, east, 4f, 0f, out _, out _).Forward == 0.25f);
+        Check.That("avoid: flies the detour slower, without weave or boost", level.Forward == 0.75f && level.Side == 0f && level.Climb == 0f && !level.Boost && Near(yaw, Mathf.PI / 4f) && Near(pitch, 0f));
+        Check.That("avoid: slower still with it right in front", Avoidance.Detour(cruise, east, 4f, 0f, out _, out _).Forward == 0.4f);
         var lift = Avoidance.Detour(cruise, Vector3.up, 4f, 0.2f, out yaw, out pitch);
         Check.That("avoid: straight up is Space with no forward, the nose held", lift.Forward == 0f && lift.Climb == 1f && yaw == 0.2f && pitch == 0f);
         Check.That("avoid: going over holds Space", Avoidance.Detour(cruise, new Vector3(1, 1, 0).normalized, 20f, 0f, out _, out pitch).Climb == 1f && pitch > 0f);
@@ -174,6 +174,10 @@ static class BotAiChecks
         var ahead = Avoidance.Heading(new FlightInput { Forward = 1f }, Mathf.PI / 2f, 0f);
         var climbing = Avoidance.Heading(new FlightInput { Forward = 0.5f, Climb = 0.6f }, Mathf.PI / 2f, 34f * Mathf.Deg2Rad);
         Check.That("avoid: probes the way it will really fly, climb and all", Within(ahead, east, 1f) && climbing.y > Mathf.Sin(45f * Mathf.Deg2Rad) && climbing.x > 0f);
+
+        // The casts also report the drone's own battery and warhead, and overlaps at distance 0.
+        Check.That("avoid: its own parts are not in the way", Avoidance.FirstSolid(new[] { 0.05f, 6f, 4f }, new[] { true, false, false }, 3, 20f) == 4f);
+        Check.That("avoid: nothing but itself is clear", Avoidance.FirstSolid(new[] { 0.05f, 0f }, new[] { true, false }, 2, 20f) == 20f);
 
         Check.That("stuck: straight up when the sky is open", Avoidance.Escape(d => d.y > 0.99f ? 30f : 5f) == Vector3.up);
         var away = Avoidance.Escape(d => d.x < -0.7f ? 20f : 0.3f);
@@ -266,7 +270,10 @@ static class BotAiChecks
         Check.That("screen box: shrinks with distance", ViewRules.BoxPixels(0.7f, 10f, 60f, 1080f) > ViewRules.BoxPixels(0.7f, 20f, 60f, 1080f) && Near(ViewRules.BoxPixels(0.7f, 10f, 90f, 1000f), 35f));
         Check.That("screen box: never under 24 px", Near(ViewRules.BoxPixels(0.7f, 500f, 60f, 1080f), 24f) && Near(ViewRules.BoxPixels(0.7f, 0f, 60f, 1080f), 24f));
         Check.That("sound: full close up, silent from the hearing range on", Near(ViewRules.Volume(5f, ViewRules.ReconHearing), 1f) && ViewRules.Volume(ViewRules.ReconHearing, ViewRules.ReconHearing) == 0f && ViewRules.Volume(400f, ViewRules.StrikeHearing) == 0f);
-        Check.That("sound: recon 120 m, strike 200 m", ViewRules.ReconHearing == 120f && ViewRules.StrikeHearing == 200f);
+        Check.That("sound: recon 255 m, strike 200 m", ViewRules.ReconHearing == 255f && ViewRules.StrikeHearing == 200f);
+        // George heard the recon to about 100 m with it silent at 120 m: the loudness there is what he can just hear.
+        var faintest = ViewRules.Volume(100f, 120f);
+        Check.That("sound: the recon carries to about 175 m", ViewRules.Volume(175f, ViewRules.ReconHearing) >= faintest * 0.95f && ViewRules.Volume(190f, ViewRules.ReconHearing) < faintest);
         Check.That("sound: still heard at 100 m for a strike drone, fading with distance", ViewRules.Volume(100f, ViewRules.StrikeHearing) > 0.04f && ViewRules.Volume(50f, ViewRules.ReconHearing) > ViewRules.Volume(100f, ViewRules.ReconHearing));
 
         string hitbox = File.ReadAllText(Src + "Helpers/Hitbox.cs");
@@ -311,8 +318,10 @@ static class BotAiChecks
         Check.That("autopilot: strike follows the rules", autopilot.Contains("AttackRules.NextPhase(") && autopilot.Contains("AttackRules.Input(") && autopilot.Contains("AutopilotRules.ShouldArm(") && autopilot.Contains("AutopilotRules.ShouldDetonateAirburst("));
         Check.That("autopilot: rolls a new attack for each drone, not the last one again", autopilot.Contains("AttackRules.PickStyle(UnityEngine.Random.value, _lastStyle)") && autopilot.Contains("AttackPlan.Roll(") && autopilot.Contains("AttackRules.Goal(") && autopilot.Contains("AttackRules.Aim("));
         Check.That("autopilot: turns smoothly", autopilot.Contains("AttackRules.TurnToward("));
-        Check.That("autopilot: every order looks ahead for what would stop the drone", autopilot.Contains("Avoidance.Steer(") && autopilot.Contains("Physics.SphereCast(") && autopilot.Contains("Physics.Raycast(") && autopilot.Contains("Physics.GetIgnoreLayerCollision(") && autopilot.Contains("LayersMaskController.PlayerMask"));
+        Check.That("autopilot: every order looks ahead for what would stop the drone", autopilot.Contains("Avoidance.Steer(") && autopilot.Contains("Physics.GetIgnoreLayerCollision(") && autopilot.Contains("LayersMaskController.PlayerMask"));
         Check.That("autopilot: stuck, it heads for open space and gives up in the end", autopilot.Contains("Avoidance.Escape(") && autopilot.Contains("Avoidance.StuckAgain(") && autopilot.Contains("giving it up"));
+        Check.That("autopilot: the casts skip the drone's own parts", autopilot.Contains("Physics.RaycastNonAlloc(") && autopilot.Contains("Physics.SphereCastNonAlloc(") && autopilot.Contains("Avoidance.FirstSolid(") && autopilot.Contains("IsChildOf(_drone.transform)"));
+        Check.That("autopilot: logs the flight for reading a raid", autopilot.Contains("Drone flight:"));
         Check.That("autopilot: a newly taken drone starts clean", autopilot.Contains("_plan = null;"));
         Check.That("bot pilot: a strike drone a bot has flown is never taken again", pilot.Contains("AutopilotRules.CanTakeAgain(") && pilot.Contains("Flown.Add("));
         Check.That("autopilot: a tight direction (the dive on a doorway) is a plain swing", autopilot.Contains("_forceSwing = spreadDegrees < AttackRules.ForceSwingSpread"));

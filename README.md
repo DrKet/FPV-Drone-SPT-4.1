@@ -36,7 +36,7 @@ official release; for the original, use the link above.
   yet) uses this for its recon drone and its drone operator's strike drones.
 - A bot's strike drone climbs steeply out of the trees, and if it stops moving while it should be flying it climbs
   8 m straight out before carrying on. See `docs/trees-and-hitbox.md`.
-- A bot's drone can be heard in 3D from where it is: full volume within 8 m, silent from 120 m (recon) or 200 m
+- A bot's drone can be heard in 3D from where it is: full volume within 8 m, silent from 255 m (recon) or 200 m
   (strike). Only the local pilot's own drone plays in the pilot's ears (2D).
 - A bot's drone is easier to shoot: bullets hit a box about twice the size of its body.
 - A shot FPV drone no longer explodes: the hit pops the game's own impact for the drone's material (sparks and
