@@ -71,7 +71,8 @@ that moves (takeoff, the four attacks, the dive, circling, `FlyTo`). This is loo
   or boost. The casts skip the drone's own battery and warhead. In an attack the log gets a line every 2 s:
   `Drone flight: Swing Cruise 0, 60 m to target, 20 m up, 17 m/s, going round <thing> (<layer>) 4.0 m`.
 - **What counts:** every layer that physically collides with this drone's colliders, plus the solid world. Not players.
-- **In the dive:** it never looks past the target; within 8 m, or after 6 s of getting round things, it goes anyway.
+- **In the dive:** it never looks past the target. With a clear line to the target, within 12 m, or after 6 s of getting
+  round things, it goes straight in.
 - **Stuck** (told to move, 0.8 m in 0.8 s): straight up if there is 10 m of room, else the most open of 16
   directions, until 6 m clear or 2.5 s. Caught a fourth time within 6 m it gives up: the attack reads `Attack:Done`
   and Senezh lands it.
@@ -98,7 +99,7 @@ with `FlyTo` gets the same flight the signaller's drone has.
 `Checks/FlightChecks/BotAiChecks.cs`: the recon stick/climb cases; the four attacks (their legs, goals, inputs, weave,
 boost, the timeout), arm and airburst distances, aim limits and turn rate, avoidance and escape, landing push,
 the bullet box, screen box and sound numbers, and source checks of the game-side code. Run: `dotnet run -c Release` in
-`Checks/FlightChecks` (287 checks in all).
+`Checks/FlightChecks` (289 checks in all).
 
 ## Not yet seen in a raid
 

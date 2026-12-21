@@ -11,7 +11,7 @@ namespace FPVDroneModClient.Bots
     {
         public const float Radius = 0.6f;          // m: the drone's room
         public const float CloseObstacle = 6f;     // m: this near, slow right down
-        public const float CommitDistance = 8f;    // m: in the dive, this close to the target nothing turns it away
+        public const float CommitDistance = 12f;   // m: in the dive, this close to the target nothing turns it away
         public const float DiveAvoidSeconds = 6f;  // getting round things this long in one dive, it goes anyway
         public const float SameSpot = 6f;          // m: stuck again this near is the same snag
         public const int TriesBeforeGivingUp = 3;
@@ -23,9 +23,9 @@ namespace FPVDroneModClient.Bots
             return diving ? Mathf.Min(look, Mathf.Max(toGoal - 2f, 0f)) : look;
         }
 
-        public static bool ShouldAvoid(bool diving, float toGoal, float detourSeconds)
+        public static bool ShouldAvoid(bool diving, float toGoal, float detourSeconds, bool clearLine)
         {
-            return !diving || (toGoal > CommitDistance && detourSeconds < DiveAvoidSeconds);
+            return !diving || (!clearLine && toGoal > CommitDistance && detourSeconds < DiveAvoidSeconds);
         }
 
         /// <summary>

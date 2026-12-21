@@ -333,7 +333,9 @@ namespace FPVDroneModClient.Bots
             var aim = AttackRules.Aim(_phase, at, heading);
             var yaw = AutopilotRules.AimYaw(aim);
             var diving = _phase == AutopilotRules.StrikePhase.Dive;
-            Fly(fpv, at, _input, yaw, AutopilotRules.AimPitch(aim), diving ? distance : float.MaxValue, diving,
+            // Diving with nothing but air to the target, it goes straight in (George, 2026-12-21: it swerved off).
+            var clearLine = diving && ClearLine(at, _point);
+            Fly(fpv, at, _input, yaw, AutopilotRules.AimPitch(aim), diving ? distance : float.MaxValue, diving, clearLine,
                 diving ? AttackRules.DiveTurnRate : AttackRules.TurnRate);
             LogFlight(fpv, plan, distance);
 
@@ -356,12 +358,12 @@ namespace FPVDroneModClient.Bots
 
         // Flies the input along this aim, or round whatever is in the way (Avoidance).
         private void Fly(FPVDroneController fpv, Vector3 at, FlightInput input, float yaw, float pitch, float toGoal,
-            bool diving, float turnRate)
+            bool diving, bool clearLine, float turnRate)
         {
             _input = input;
             var detour = false;
             _avoiding = null;
-            if (Avoidance.ShouldAvoid(diving, toGoal, _detourSeconds))
+            if (Avoidance.ShouldAvoid(diving, toGoal, _detourSeconds, clearLine))
             {
                 var speed = fpv.RigidBody ? fpv.RigidBody.velocity.magnitude : 0f;
                 var look = Avoidance.LookDistance(speed, toGoal, diving);
@@ -384,6 +386,16 @@ namespace FPVDroneModClient.Bots
             // The nose comes round like a pilot's, not in one snap.
             _aimYaw = AttackRules.TurnToward(_aimYaw, yaw, turnRate * Time.deltaTime);
             fpv.BotSteer(_input, _aimYaw, pitch);
+        }
+
+        // Nothing solid on the thin line to just short of the target.
+        private bool ClearLine(Vector3 at, Vector3 target)
+        {
+            var to = target - at;
+            var reach = to.magnitude - 1.5f;
+            if (reach <= 0f)
+                return true;
+            return First(Physics.RaycastNonAlloc(at, to.normalized, _hits, reach, _solid, QueryTriggerInteraction.Ignore), reach) >= reach;
         }
 
         // Metres to the first thing that would stop the drone this way, no further than max. A sphere cast does not
@@ -495,7 +507,7 @@ namespace FPVDroneModClient.Bots
         {
             var direction = AutopilotRules.Direction(at, goal);
             Fly(fpv, at, input, AutopilotRules.AimYaw(direction), AutopilotRules.AimPitch(direction), float.MaxValue,
-                false, AttackRules.TurnRate);
+                false, false, AttackRules.TurnRate);
         }
 
         private void ZeroSticks()

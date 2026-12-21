@@ -161,7 +161,8 @@ static class BotAiChecks
 
         Check.That("avoid: looks further the faster it goes", Avoidance.LookDistance(2f, 100f, false) == 8f && Near(Avoidance.LookDistance(20f, 100f, false), 18f) && Avoidance.LookDistance(40f, 100f, false) == 26f);
         Check.That("avoid: in the dive, never looks past the target", Near(Avoidance.LookDistance(30f, 12f, true), 10f));
-        Check.That("avoid: commits to the hit when close, or after 6 s of getting round things", Avoidance.ShouldAvoid(true, 20f, 0f) && !Avoidance.ShouldAvoid(true, 8f, 0f) && !Avoidance.ShouldAvoid(true, 20f, 6f) && Avoidance.ShouldAvoid(false, 5f, 60f));
+        Check.That("avoid: commits to the hit within 12 m, or after 6 s of getting round things", Avoidance.ShouldAvoid(true, 13f, 0f, false) && !Avoidance.ShouldAvoid(true, 12f, 0f, false) && !Avoidance.ShouldAvoid(true, 20f, 6f, false) && Avoidance.ShouldAvoid(false, 5f, 60f, true));
+        Check.That("avoid: a dive with a clear line to the target goes straight in", !Avoidance.ShouldAvoid(true, 40f, 0f, true));
 
         var cruise = new FlightInput { Forward = 0.9f, Side = 0.6f, Climb = -0.4f, Boost = true };
         var level = Avoidance.Detour(cruise, new Vector3(1, 0, 1).normalized, 20f, 0.2f, out var yaw, out var pitch);
@@ -321,6 +322,7 @@ static class BotAiChecks
         Check.That("autopilot: every order looks ahead for what would stop the drone", autopilot.Contains("Avoidance.Steer(") && autopilot.Contains("Physics.GetIgnoreLayerCollision(") && autopilot.Contains("LayersMaskController.PlayerMask"));
         Check.That("autopilot: stuck, it heads for open space and gives up in the end", autopilot.Contains("Avoidance.Escape(") && autopilot.Contains("Avoidance.StuckAgain(") && autopilot.Contains("giving it up"));
         Check.That("autopilot: the casts skip the drone's own parts", autopilot.Contains("Physics.RaycastNonAlloc(") && autopilot.Contains("Physics.SphereCastNonAlloc(") && autopilot.Contains("Avoidance.FirstSolid(") && autopilot.Contains("IsChildOf(_drone.transform)"));
+        Check.That("autopilot: asks for a clear line before swerving in the dive", autopilot.Contains("Avoidance.ShouldAvoid(diving, toGoal, _detourSeconds, clearLine)"));
         Check.That("autopilot: logs the flight for reading a raid", autopilot.Contains("Drone flight:"));
         Check.That("autopilot: a newly taken drone starts clean", autopilot.Contains("_plan = null;"));
         Check.That("bot pilot: a strike drone a bot has flown is never taken again", pilot.Contains("AutopilotRules.CanTakeAgain(") && pilot.Contains("Flown.Add("));
