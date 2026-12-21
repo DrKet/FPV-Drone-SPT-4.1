@@ -56,17 +56,17 @@ namespace FPVDroneModClient.Config
                 )
             );
             OutlineDrones = cfg.Bind(formatted, "Show Drone Outlines", false,
-                new ConfigDescription("Dev aid: draws every deployed drone - yours and the bots' - as a solid silhouette through walls, like Dev Tools' chams for bots.", null,
+                new ConfigDescription("Dev aid: draws a box round every deployed drone - yours and the bots' - through walls, with the distance in metres.", null,
                     new ConfigurationManagerAttributes { Order = 940 }
                 )
             );
             OutlineDroneColor = cfg.Bind(formatted, "Drone Outline Color (yours)", "#33E0FF",
-                new ConfigDescription("Hex colour of your drones' outlines.", null,
+                new ConfigDescription("Hex colour of your drones' boxes.", null,
                     new ConfigurationManagerAttributes { Order = 935 }
                 )
             );
             OutlineBotDroneColor = cfg.Bind(formatted, "Drone Outline Color (others)", "#FF5A2A",
-                new ConfigDescription("Hex colour of other pilots' drone outlines (a Senezh drone operator's strike drone, in co-op another player's).", null,
+                new ConfigDescription("Hex colour of other pilots' drone boxes (a Senezh drone operator's strike drone, in co-op another player's).", null,
                     new ConfigurationManagerAttributes { Order = 930 }
                 )
             );

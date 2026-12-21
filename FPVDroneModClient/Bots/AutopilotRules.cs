@@ -39,15 +39,14 @@ namespace FPVDroneModClient.Bots
         }
 
         // ---- Strike drone (FPV): the bot flies it with the mouse-aim flight model ----
-        // Profile (George, 2026-12-19, after the first raid): the climb out is diagonal toward the target, not straight
-        // up, and its height varies from launch to launch; the dive starts well short of the target, so the drone
-        // angles down at it from a distance instead of passing overhead first.
+        // Profile (George, 2026-12-20): a slower climb out, a curved route round the target (ApproachRules), and the
+        // final dive from its side or behind, with no boost. It used to climb fast and fly straight at the target.
 
         public enum StrikePhase
         {
             None,    // an attack was ordered but the first step hasn't run
             Takeoff, // climbs out toward the target at StrikeClimbPitchDegrees
-            Cruise,  // level, toward the point at the cruise height short of the target
+            Cruise,  // level, swinging round the target toward the attack side
             Dive,    // nose on the target, payload armed on the way in
             Done     // timed out: the autopilot holds where it is
         }
@@ -60,15 +59,16 @@ namespace FPVDroneModClient.Bots
         /// model's nose-up limit (34), as steep as it goes (George, 2026-12-20: caught on trees after launch).</summary>
         public const float StrikeClimbPitchDegrees = 34f;
 
-        /// <summary>The dive starts this many times the cruise height short of the target (flat) ...</summary>
-        public const float StrikeDiveFactor = 1.5f;
+        /// <summary>A target this close (flat, m) to a drone still climbing is dived at at once.</summary>
+        public const float StrikeCloseDive = 15f;
 
-        /// <summary>... and that distance (m) is kept between these two: about a 32 degree dive at any height.</summary>
-        public const float StrikeDiveMin = 25f;
-        public const float StrikeDiveMax = 60f;
+        /// <summary>Share of the model's speed with W while climbing out, and of its Space climb.</summary>
+        public const float StrikeTakeoffForward = 0.5f;
+        public const float StrikeTakeoffClimb = 0.6f;
 
-        /// <summary>Boost (33 m/s) is only switched on this close (m) to the target; the dive itself is at cruise speed.</summary>
-        public const float StrikeBoostDistance = 20f;
+        /// <summary>Share of cruise speed while swinging round (about 10.5 m/s) and while circling a building.</summary>
+        public const float StrikeSwingForward = 0.55f;
+        public const float CircleForward = 0.45f;
 
         /// <summary>Short of the cruise height by this much (m) counts as there.</summary>
         public const float StrikeTakeoffBand = 1.5f;
@@ -91,12 +91,6 @@ namespace FPVDroneModClient.Bots
             return Mathf.Max(launch.y, target.y) + height;
         }
 
-        /// <summary>Flat distance (m) from the target where the dive starts, from the cruise height.</summary>
-        public static float DiveDistance(float height)
-        {
-            return Mathf.Clamp(height * StrikeDiveFactor, StrikeDiveMin, StrikeDiveMax);
-        }
-
         public static float FlatDistance(Vector3 a, Vector3 b)
         {
             var dx = a.x - b.x;
@@ -113,41 +107,41 @@ namespace FPVDroneModClient.Bots
         }
 
         /// <summary>
-        /// The phase after this frame's check: takeoff ends at the cruise height (or turns into the dive when the target
-        /// is already within dive distance), cruise ends at the dive distance, the timeout ends the attack.
+        /// The phase after this frame's check: takeoff ends at the cruise height, the swing ends once the drone is on
+        /// the attack side (ApproachRules.ReadyToDive), the timeout ends the attack.
         /// </summary>
-        public static StrikePhase NextPhase(StrikePhase phase, Vector3 launch, Vector3 position, Vector3 target, float elapsed, float height)
+        public static StrikePhase NextPhase(StrikePhase phase, Vector3 launch, Vector3 position, Vector3 target, float elapsed,
+            float height, float attackBearing, float radius)
         {
             if (phase == StrikePhase.Done)
                 return StrikePhase.Done;
             if (elapsed >= StrikeTimeoutSeconds)
                 return StrikePhase.Done;
 
-            var dive = DiveDistance(height);
             switch (phase)
             {
                 case StrikePhase.None:
                     return StrikePhase.Takeoff;
                 case StrikePhase.Takeoff:
-                    if (FlatDistance(position, target) <= dive)
+                    if (FlatDistance(position, target) <= StrikeCloseDive)
                         return StrikePhase.Dive;
                     return position.y >= CruiseAltitude(launch, target, height) - StrikeTakeoffBand ? StrikePhase.Cruise : StrikePhase.Takeoff;
                 case StrikePhase.Cruise:
-                    return FlatDistance(position, target) <= dive ? StrikePhase.Dive : StrikePhase.Cruise;
+                    return ApproachRules.ReadyToDive(target, position, attackBearing, radius) ? StrikePhase.Dive : StrikePhase.Cruise;
                 default:
                     return phase;
             }
         }
 
-        /// <summary>The point the drone heads for in a phase: the cruise point at the cruise height, short of the target by the dive distance, or the target itself in the dive.</summary>
-        public static Vector3 StrikeGoal(StrikePhase phase, Vector3 launch, Vector3 position, Vector3 target, float height)
+        /// <summary>The point the drone heads for in a phase: round the swing circle, or the target itself in the dive.</summary>
+        public static Vector3 StrikeGoal(StrikePhase phase, Vector3 launch, Vector3 position, Vector3 target, float height,
+            float attackBearing, float radius)
         {
             switch (phase)
             {
+                case StrikePhase.Takeoff:
                 case StrikePhase.Cruise:
-                    var flat = FlatDirection(launch, target);
-                    var dive = DiveDistance(height);
-                    return new Vector3(target.x - flat.x * dive, CruiseAltitude(launch, target, height), target.z - flat.z * dive);
+                    return ApproachRules.SwingGoal(target, position, attackBearing, radius, CruiseAltitude(launch, target, height));
                 case StrikePhase.Dive:
                     return target;
                 default:
@@ -156,35 +150,36 @@ namespace FPVDroneModClient.Bots
         }
 
         /// <summary>
-        /// The unit direction the drone aims along: up at the climb pitch toward the target while taking off (so it
-        /// moves toward the target while it climbs), at the cruise point short of the target, or at the target in the dive.
+        /// The unit direction the drone aims along: up at the climb pitch toward its swing route while taking off, round
+        /// the circle, or at the target in the dive.
         /// </summary>
-        public static Vector3 StrikeAim(StrikePhase phase, Vector3 launch, Vector3 position, Vector3 target, float height)
+        public static Vector3 StrikeAim(StrikePhase phase, Vector3 launch, Vector3 position, Vector3 target, float height,
+            float attackBearing, float radius)
         {
+            var goal = StrikeGoal(phase, launch, position, target, height, attackBearing, radius);
             if (phase == StrikePhase.Takeoff)
             {
-                var flat = FlatDirection(position, target);
+                var flat = FlatDirection(position, goal);
                 var pitch = StrikeClimbPitchDegrees * Mathf.Deg2Rad;
                 return flat * Mathf.Cos(pitch) + Vector3.up * Mathf.Sin(pitch);
             }
             if (phase == StrikePhase.Cruise || phase == StrikePhase.Dive)
-                return Direction(position, StrikeGoal(phase, launch, position, target, height));
+                return Direction(position, goal);
             return Vector3.forward;
         }
 
         /// <summary>The flight input the mouse-aim flight model takes in this phase.</summary>
-        public static FlightInput StrikeInput(StrikePhase phase, float distanceToTarget)
+        public static FlightInput StrikeInput(StrikePhase phase)
         {
             switch (phase)
             {
                 case StrikePhase.Takeoff:
-                    // W and Space both: up at 15.7 m/s (19 at 34 degrees) plus 7, so it is out of the canopy sooner
-                    // and still moving toward the target (George, 2026-12-20: caught on trees after launch).
-                    return new FlightInput { Forward = 1f, Climb = 1f };
+                    // The same steep path as before (out of the trees), at a little over half the speed.
+                    return new FlightInput { Forward = StrikeTakeoffForward, Climb = StrikeTakeoffClimb };
                 case StrikePhase.Cruise:
-                    return new FlightInput { Forward = 1f };
+                    return new FlightInput { Forward = StrikeSwingForward };
                 case StrikePhase.Dive:
-                    return new FlightInput { Forward = 1f, Boost = distanceToTarget <= StrikeBoostDistance };
+                    return new FlightInput { Forward = 1f };
                 default:
                     return default;
             }

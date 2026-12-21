@@ -130,14 +130,6 @@ namespace FPVDroneModClient.Components.Base
             }
             
             InitializeEvents();
-
-            // Bullet hitboxes slightly bigger (George, 2026-12-20): the body, and the battery and payload hulls when
-            // they are on. Enlarge is safe to run again on every GetReferences (a grown hull is skipped).
-            Hitbox.Enlarge(BallisticCollider);
-            if (BatteryController)
-                Hitbox.Enlarge(BatteryController.BallisticCollider);
-            if (Detonatable is BasePayloadController payloadHull)
-                Hitbox.Enlarge(payloadHull.BallisticCollider);
         }
 
         public void FixColliderLayers()
@@ -208,6 +200,10 @@ namespace FPVDroneModClient.Components.Base
         public virtual void OnPilotEnter(bool isDoneLocally = true)
         {
             GetReferences();
+
+            // The local player flying a drone a bot flew before: its own shape again (the box is for bots' drones).
+            if (isDoneLocally)
+                Hitbox.RemoveBulletBox(this);
 
             if (SignalController && SignalController.HasSignal && Detonatable is BasePayloadController relaunched)
             {

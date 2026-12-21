@@ -62,11 +62,11 @@ static class JammingChecks
         // George, 2026-12-15: a bot's recon drone 50 m up was silent (full volume only within 1 m). Heard from far off.
         // George, 2026-12-15: at 20 m full volume it sounded too close at 50 m up. Fades from 5 m.
         // George, 2026-12-20: louder, and full 3D from the drone's own position unless the local player flies it.
-        Check.That("bot pilot: fades from 8 m", pilot.Contains("BotSoundMinDistance = 8f"));
+        Check.That("bot pilot: fades from 8 m", FPVDroneModClient.Helpers.ViewRules.SoundMinDistance == 8f);
         string sound = File.ReadAllText(Src + "Components/Drone/DroneSoundController.cs");
         Check.That("sound: louder than 0.1 to 0.8", sound.Contains("VolumeMin = 0.2f") && sound.Contains("VolumeMax = 1f"));
         Check.That("sound: 2D only for the local pilot, full 3D from the drone's position for everyone else", sound.Contains("AudioSource.spatialBlend = LocalPilot() ? 0f : 1f") && sound.Contains("drone.Owner.IsYourPlayer") && sound.Contains("fpv.IsBotPiloted"));
         Check.That("bot pilot: Dud(Component drone) tells a shot or jammed strike is over", pilot.Contains("public static bool Dud(Component drone)") && pilot.Contains("payload.IsDud"));
-        Check.That("bot pilot: the drone is heard from afar", pilot.Contains("AudioSource.minDistance = BotSoundMinDistance") && pilot.Contains("AudioSource.maxDistance = BotSoundMaxDistance"));
+        Check.That("bot pilot: the drone is heard from afar", pilot.Contains("AudioSource.minDistance = ViewRules.SoundMinDistance") && pilot.Contains("AudioSource.maxDistance = hearing"));
     }
 }

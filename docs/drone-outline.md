@@ -1,8 +1,7 @@
-# Drone outlines (dev aid)
+# Drone boxes (dev aid)
 
-The Dev Tools mod draws bots as through-walls silhouettes (its ESP Chams). The drone mod now does the same
-for drones, so you can keep track of your own drone and a Senezh operator's strike drone in a test raid
-without the Dev Tools source.
+The Dev Tools mod draws boxes round bots through walls (its ESP). The drone mod does the same for drones, with the
+distance, so you can keep track of your own drone and a Senezh operator's strike drone in a test raid.
 
 ## Using it
 
@@ -12,23 +11,21 @@ F12 → `0. General` → **Show Drone Outlines** (off by default).
 - Everyone else's drones — a Senezh drone operator's strike drone, another player's in co-op: orange,
   `#FF5A2A` (`Drone Outline Color (others)`).
 - Both are hex strings; an unreadable value falls back to the default colour.
+- Under the box: the distance in metres.
 
 ## How it works (`Components/DroneOutline.cs`)
 
-- Runs on the `GameWorld` object, added in `GameStartedPatch` (raid lifetime, its own try/catch; on an error
-  it logs `Drone outlines stopped` and restores every material it touched).
-- Every 0.25 s it walks `BotDroneListener.ActiveDrones` — every drone in the raid, the player's and the
-  bots' — and skips `IsInInventory` (packed) or `IsAboutToBeDestroyed` drones.
-- For a new drone it swaps the `sharedMaterials` of its `MeshRenderer`/`SkinnedMeshRenderer` children to one
-  material made with `Shader.Find("Hidden/Internal-Colored")`: `_ZTest` Always (8), `_ZWrite` 0, `_Cull` off
-  (2), `_SrcBlend` One, `_DstBlend` Zero, `renderQueue` 4000 — Dev Tools' Chams recipe, a solid silhouette
-  seen through walls. Particle/trail/line renderers are left alone.
-- Originals are saved per renderer and put back when the toggle goes off, or the drone goes back in a pack,
-  is about to be destroyed or is gone.
-- Like Dev Tools' chams, this changes what is drawn on the client only; it is a test aid, not a gameplay
-  feature.
+- Runs on the `GameWorld` object, added in `GameStartedPatch` (raid lifetime, its own try/catch; on an error it logs
+  `Drone boxes stopped` and switches off).
+- `OnGUI`, repaint only. For each of `BotDroneListener.ActiveDrones` that is not in a pack or about to be destroyed
+  (and not the one the local player is flying): the viewport position from the game's camera (viewport, so DLSS or FSR
+  render scale doesn't shift it), and a square `ViewRules.BoxPixels` wide: 0.7 m at that distance, at least 24 pixels.
+- Nothing on the drone changes.
+
+The first version (2026-12-20) painted the drone's own meshes; on a drone a few pixels wide that was nearly invisible,
+so George asked for the box (2026-12-20).
 
 ## Checks
 
-`Checks/FlightChecks/BotAiChecks.cs` (7 source checks): the chams recipe, the active-drone walk and its
-skips, the two colours, restoring the originals, own meshes only, the raid hook and the F12 config.
+`Checks/FlightChecks/BotAiChecks.cs`: the box size cases and source checks of the component, the raid hook and the F12
+config.

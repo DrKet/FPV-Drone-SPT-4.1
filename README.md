@@ -31,24 +31,22 @@ official release; for the original, use the link above.
 **For other mods**
 - A bot can fly either drone (`Bots/BotPilot.cs`, `Bots/BotDroneAutopilot.cs`, `docs/bot-drone-ai.md`): the
   recon drone on sticks or `FlyTo`/`Hover`/`Land`, and the FPV strike drone with the mouse-aim flight model
-  (`Attack`: climb out toward the target, cruise at 15 to 30 m, dive from short of the target, arm the
-  payload). A jammer can spare its own squad's drones. The Senezh faction mod (not public yet) uses this for
-  its recon drone and its drone operator's strike drones.
-- A bot's strike drone doesn't get caught in trees after launch: it climbs out steeply (34 degrees, W and
-  Space), and if it stops moving while it should be flying it climbs 8 m straight out before carrying on. See
-  `docs/trees-and-hitbox.md`.
-- A bot's drone can be heard in 3D from where it is, and a little louder: full volume within 8 m, fading out
-  to 250 m. Only the local pilot's own drone plays in the pilot's ears (2D).
-- Drones are a little easier to hit: their hitboxes (body, battery and payload) are 1.35 times their size.
+  (`Attack`: climb out, swing round the target, dive from its side or behind, arm the payload; `ComeFrom` picks the
+  side, `Circle` waits over a point). A jammer can spare its own squad's drones. The Senezh faction mod (not public
+  yet) uses this for its recon drone and its drone operator's strike drones.
+- A bot's strike drone climbs steeply out of the trees, and if it stops moving while it should be flying it climbs
+  8 m straight out before carrying on. See `docs/trees-and-hitbox.md`.
+- A bot's drone can be heard in 3D from where it is: full volume within 8 m, silent from 120 m (recon) or 200 m
+  (strike). Only the local pilot's own drone plays in the pilot's ears (2D).
+- A bot's drone is easier to shoot: bullets hit a box about twice the size of its body.
 - A shot FPV drone no longer explodes: the hit pops the game's own impact for the drone's material (sparks and
   the tink), the payload becomes a dud and the motors cut, and it falls. A shot recon drone pops the same burst
   and then drops (it used to just vanish).
 
-**Dev aid: drone outlines** (F12, `0. General` → `Show Drone Outlines`)
-- Every deployed drone — yours and the bots' (a Senezh operator's strike drone) — is drawn as a solid
-  silhouette through walls, the same chams recipe Dev Tools uses for bots. Yours are cyan (`#33E0FF`),
-  everyone else's orange (`#FF5A2A`); both colours are configurable. Drones in a pack are not outlined,
-  and with the toggle off the original materials go back exactly. See `docs/drone-outline.md`.
+**Dev aid: drone boxes** (F12, `0. General` → `Show Drone Outlines`)
+- Every deployed drone — yours and the bots' (a Senezh operator's strike drone) — gets a box on screen, through walls,
+  with the distance in metres. Yours are cyan (`#33E0FF`), everyone else's orange (`#FF5A2A`); both colours are
+  configurable. The box never gets smaller than 24 pixels. See `docs/drone-outline.md`.
 
 Design notes for each change are in `docs/`. The flight math has its own checks in `Checks/FlightChecks`.
 

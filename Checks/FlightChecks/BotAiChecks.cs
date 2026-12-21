@@ -1,6 +1,7 @@
 using System.IO;
 using FPVDroneModClient.Bots;
 using FPVDroneModClient.Flight;
+using FPVDroneModClient.Helpers;
 using UnityEngine;
 using P = FPVDroneModClient.Bots.AutopilotRules.StrikePhase;
 
@@ -32,36 +33,47 @@ static class BotAiChecks
         var target = new Vector3(100, 0, 80);
         const float H = 20f; // a cruise height in the 15..30 range
         Check.That("strike: cruise heights vary from launch to launch (15 to 30 m)", AutopilotRules.StrikeCruiseMin == 15f && AutopilotRules.StrikeCruiseMax == 30f);
-        Check.That("strike: starts with takeoff", AutopilotRules.NextPhase(P.None, launch, launch, target, 0f, H) == P.Takeoff);
+        Check.That("strike: starts with takeoff", AutopilotRules.NextPhase(P.None, launch, launch, target, 0f, H, 0f, 40f) == P.Takeoff);
         Check.That("strike: cruise altitude is the height over launch or target", Near(AutopilotRules.CruiseAltitude(launch, target, H), 20f) && Near(AutopilotRules.CruiseAltitude(launch, new Vector3(100, 40, 80), H), 60f));
-        Check.That("strike: the dive distance scales with the height (1.5x), kept 25 to 60 m", Near(AutopilotRules.DiveDistance(20f), 30f) && Near(AutopilotRules.DiveDistance(15f), 25f) && Near(AutopilotRules.DiveDistance(30f), 45f) && Near(AutopilotRules.DiveDistance(80f), 60f));
-        var takeoffAim = AutopilotRules.StrikeAim(P.Takeoff, launch, launch, target, H);
-        Check.That("strike: takeoff aims toward the target while it climbs", Near(AutopilotRules.AimPitch(takeoffAim), AutopilotRules.StrikeClimbPitchDegrees * Mathf.Deg2Rad) && Near(AutopilotRules.AimYaw(takeoffAim), Mathf.Atan2(100f, 80f)));
-        Check.That("strike: takeoff heads at the target, not straight up", takeoffAim.x > 0.1f && takeoffAim.z > 0.1f && takeoffAim.y > 0.1f && takeoffAim.y < 0.9f);
-        Check.That("strike: still climbing below the cruise height", AutopilotRules.NextPhase(P.Takeoff, launch, new Vector3(15, 10, 12), target, 1f, H) == P.Takeoff);
-        Check.That("strike: cruise starts at the cruise height", AutopilotRules.NextPhase(P.Takeoff, launch, new Vector3(40, 18.6f, 32), target, 2f, H) == P.Cruise);
-        Check.That("strike: a target already in dive range goes straight to the dive", AutopilotRules.NextPhase(P.Takeoff, launch, new Vector3(5, 2, 4), new Vector3(20, 0, 0), 0.5f, H) == P.Dive);
-        var flatToTarget = AutopilotRules.FlatDirection(launch, target);
-        var cruiseGoal = AutopilotRules.StrikeGoal(P.Cruise, launch, new Vector3(20, 18, 16), target, H);
-        Check.That("strike: cruise heads for the point at the cruise height, short of the target", (cruiseGoal - new Vector3(100f - flatToTarget.x * 30f, 20f, 80f - flatToTarget.z * 30f)).magnitude < 1e-3f);
-        Check.That("strike: the cruise point is the dive distance from the target", Near(AutopilotRules.FlatDistance(cruiseGoal, target), 30f));
-        Check.That("strike: stays in cruise just outside the dive distance", AutopilotRules.NextPhase(P.Cruise, launch, new Vector3(100, 20, 80) - flatToTarget * 31f, target, 5f, H) == P.Cruise);
-        Check.That("strike: the dive starts the dive distance out", AutopilotRules.NextPhase(P.Cruise, launch, new Vector3(100, 20, 80) - flatToTarget * 29f, target, 5f, H) == P.Dive);
-        var divePos = new Vector3(100, 20, 80) - flatToTarget * 30f;
-        Check.That("strike: the dive aims down at the target (about -34 degrees from 20 m up, 30 m out)", Near(AutopilotRules.AimPitch(AutopilotRules.StrikeAim(P.Dive, launch, divePos, target, H)), Mathf.Atan2(-20f, 30f)) && AutopilotRules.StrikeGoal(P.Dive, launch, divePos, target, H) == target);
-        Check.That("strike: the timeout ends the attack", AutopilotRules.NextPhase(P.Dive, launch, divePos, target, AutopilotRules.StrikeTimeoutSeconds, H) == P.Done);
-        Check.That("strike: not before the timeout", AutopilotRules.NextPhase(P.Dive, launch, divePos, target, AutopilotRules.StrikeTimeoutSeconds - 0.1f, H) == P.Dive);
-        Check.That("strike: done stays done", AutopilotRules.NextPhase(P.Done, launch, divePos, target, 1f, H) == P.Done);
+        // ---- Swing around (George, 2026-12-20): slower, a curved route, the final run from the side or behind ----
+        const float East = Mathf.PI / 2f; // bearings from the target: 0 is +z, halfway pi is +x
+        var centre = new Vector3(100, 0, 100);
+        Check.That("swing: bearing from the target", Near(ApproachRules.Bearing(centre, new Vector3(130, 5, 100)), East) && Near(ApproachRules.Bearing(centre, new Vector3(100, 0, 130)), 0f));
+        Check.That("swing: the radius follows the launch distance, 30 to 55 m", Near(ApproachRules.Radius(20f), 30f) && Near(ApproachRules.Radius(60f), 42f) && Near(ApproachRules.Radius(150f), 55f));
+        Check.That("swing: the attack comes from the asked direction, give or take the spread", Near(ApproachRules.AttackBearing(Vector3.right, 90f, 0f), East) && Mathf.Abs(FlightMath.AngleDelta(ApproachRules.AttackBearing(Vector3.right, 90f, 1f), Mathf.PI)) < 1e-4f && Near(ApproachRules.AttackBearing(Vector3.right, 90f, -1f), 0f));
+        Check.That("swing: with no direction given it comes from a side of the launch line", Near(ApproachRules.SideBearing(centre, new Vector3(100, 0, 20), 0f, 1f), FlightMath.WrapPi(Mathf.PI + East)) && Near(ApproachRules.SideBearing(centre, new Vector3(100, 0, 20), 0f, -1f), FlightMath.WrapPi(Mathf.PI - East)));
+        var far = new Vector3(100, 20, 20); // 80 m south of the target, to attack from the east
+        var goal = ApproachRules.SwingGoal(centre, far, East, 40f, 25f);
+        Check.That("swing: heads for the circle one step round toward the attack side", Near(AutopilotRules.FlatDistance(goal, centre), 40f) && Near(goal.y, 25f) && Near(Mathf.Abs(FlightMath.AngleDelta(Mathf.PI, ApproachRules.Bearing(centre, goal))), 35f * Mathf.Deg2Rad) && goal.x > centre.x);
+        Check.That("swing: no dive from the wrong side", !ApproachRules.ReadyToDive(centre, new Vector3(100, 20, 60), East, 40f));
+        Check.That("swing: dives once on the attack side at the circle", ApproachRules.ReadyToDive(centre, new Vector3(140, 20, 105), East, 40f));
+        Check.That("swing: on the right side but still far out keeps coming", !ApproachRules.ReadyToDive(centre, new Vector3(190, 20, 100), East, 40f));
+        Check.That("swing: if it ends up close to the target it just dives", ApproachRules.ReadyToDive(centre, new Vector3(100, 20, 85), East, 40f));
+        var ring = ApproachRules.CircleGoal(centre, new Vector3(100, 18, 75), 25f, 18f);
+        Check.That("circle: keeps its radius and height and moves round", Near(AutopilotRules.FlatDistance(ring, centre), 25f) && Near(ring.y, 18f) && Mathf.Abs(FlightMath.AngleDelta(Mathf.PI, ApproachRules.Bearing(centre, ring))) > 0.3f);
 
-        var takeoff = AutopilotRules.StrikeInput(P.Takeoff, 50f);
-        Check.That("strike input: takeoff holds W and Space, no boost (a steeper climb-out out of the trees)", takeoff.Forward == 1f && takeoff.Climb == 1f && !takeoff.Boost);
-        var cruise = AutopilotRules.StrikeInput(P.Cruise, 50f);
-        Check.That("strike input: cruise forward, no boost", cruise.Forward == 1f && !cruise.Boost && cruise.Climb == 0f);
-        var dive = AutopilotRules.StrikeInput(P.Dive, 25f);
-        Check.That("strike input: dive forward, no boost far out", dive.Forward == 1f && !dive.Boost && dive.Climb == 0f);
-        var diveClose = AutopilotRules.StrikeInput(P.Dive, 15f);
-        Check.That("strike input: boost only close to the target", diveClose.Forward == 1f && diveClose.Boost);
-        var done = AutopilotRules.StrikeInput(P.Done, 5f);
+        var takeoffGoal = ApproachRules.SwingGoal(target, launch, East, 40f, H);
+        var takeoffAim = AutopilotRules.StrikeAim(P.Takeoff, launch, launch, target, H, East, 40f);
+        Check.That("strike: takeoff climbs at the pitch limit toward its swing route", Near(AutopilotRules.AimPitch(takeoffAim), AutopilotRules.StrikeClimbPitchDegrees * Mathf.Deg2Rad) && Near(AutopilotRules.AimYaw(takeoffAim), Mathf.Atan2(takeoffGoal.x - launch.x, takeoffGoal.z - launch.z)));
+        Check.That("strike: still climbing below the cruise height", AutopilotRules.NextPhase(P.Takeoff, launch, new Vector3(15, 10, 12), target, 1f, H, East, 40f) == P.Takeoff);
+        Check.That("strike: swings at the cruise height", AutopilotRules.NextPhase(P.Takeoff, launch, new Vector3(20, 18.6f, 16), target, 2f, H, East, 40f) == P.Cruise);
+        Check.That("strike: a target right beside the launch goes straight to the dive", AutopilotRules.NextPhase(P.Takeoff, launch, new Vector3(5, 2, 4), new Vector3(12, 0, 0), 0.5f, H, East, 30f) == P.Dive);
+        Check.That("strike: cruise heads round the swing circle", AutopilotRules.StrikeGoal(P.Cruise, launch, new Vector3(20, 18, 16), target, H, East, 40f) == ApproachRules.SwingGoal(target, new Vector3(20, 18, 16), East, 40f, 20f));
+        Check.That("strike: stays in cruise on the wrong side", AutopilotRules.NextPhase(P.Cruise, launch, new Vector3(60, 20, 80), target, 5f, H, East, 40f) == P.Cruise);
+        var divePos = new Vector3(130, 20, 80);
+        Check.That("strike: the dive starts from the attack side", AutopilotRules.NextPhase(P.Cruise, launch, divePos, target, 5f, H, East, 30f) == P.Dive);
+        Check.That("strike: the dive aims down at the target (about -34 degrees from 20 m up, 30 m out)", Near(AutopilotRules.AimPitch(AutopilotRules.StrikeAim(P.Dive, launch, divePos, target, H, East, 30f)), Mathf.Atan2(-20f, 30f)) && AutopilotRules.StrikeGoal(P.Dive, launch, divePos, target, H, East, 30f) == target);
+        Check.That("strike: the timeout ends the attack", AutopilotRules.NextPhase(P.Dive, launch, divePos, target, AutopilotRules.StrikeTimeoutSeconds, H, East, 30f) == P.Done);
+        Check.That("strike: not before the timeout", AutopilotRules.NextPhase(P.Dive, launch, divePos, target, AutopilotRules.StrikeTimeoutSeconds - 0.1f, H, East, 30f) == P.Dive);
+        Check.That("strike: done stays done", AutopilotRules.NextPhase(P.Done, launch, divePos, target, 1f, H, East, 30f) == P.Done);
+
+        var takeoff = AutopilotRules.StrikeInput(P.Takeoff);
+        Check.That("strike input: a slower climb-out, W and Space part way, no boost", takeoff.Forward == 0.5f && takeoff.Climb == 0.6f && !takeoff.Boost);
+        var cruise = AutopilotRules.StrikeInput(P.Cruise);
+        Check.That("strike input: swings at about half speed", cruise.Forward == 0.55f && !cruise.Boost && cruise.Climb == 0f);
+        var dive = AutopilotRules.StrikeInput(P.Dive);
+        Check.That("strike input: dives at cruise speed, never boosts", dive.Forward == 1f && !dive.Boost && dive.Climb == 0f);
+        var done = AutopilotRules.StrikeInput(P.Done);
         Check.That("strike input: done is no input", done.Forward == 0f && !done.Boost && done.Climb == 0f);
 
         Check.That("strike: contact payload armed on the way in, once", AutopilotRules.ShouldArm(false, P.Dive, 30f) && !AutopilotRules.ShouldArm(true, P.Dive, 30f));
@@ -86,10 +98,22 @@ static class BotAiChecks
         string autoSrc = File.ReadAllText(Src + "Bots/BotDroneAutopilot.cs");
         string droneRefs = File.ReadAllText(Src + "Components/Base/BaseDroneController.cs");
         Check.That("unstick: the autopilot checks the rules and logs a stuck drone", autoSrc.Contains("AutopilotRules.Stuck(_stuckAt, at, _input.Moving, powered, fpv.Grounded)") && autoSrc.Contains("AutopilotRules.UnstickInput, _aimYaw, AutopilotRules.UnstickPitch") && autoSrc.Contains("Drone stuck at"));
+        // ---- Bullet box, on-screen box and sound (George, 2026-12-20: 834e4ab's grown meshes could not be hit) ----
+        var size = ViewRules.HitboxSize(new Vector3(0.33f, 0.35f, 0.034f), Vector3.one);
+        Check.That("hitbox: twice the body, at least 20 cm thick", Near(size.x, 0.66f) && Near(size.y, 0.70f) && Near(size.z, 0.2f));
+        var scaled = ViewRules.HitboxSize(new Vector3(33f, 35f, 3.4f), new Vector3(0.01f, 0.01f, 0.01f));
+        Check.That("hitbox: the minimum thickness is in world meters on a scaled drone", Near(scaled.x * 0.01f, 0.66f) && Near(scaled.z * 0.01f, 0.2f));
+        Check.That("screen box: shrinks with distance", ViewRules.BoxPixels(0.7f, 10f, 60f, 1080f) > ViewRules.BoxPixels(0.7f, 20f, 60f, 1080f) && Near(ViewRules.BoxPixels(0.7f, 10f, 90f, 1000f), 35f));
+        Check.That("screen box: never under 24 px", Near(ViewRules.BoxPixels(0.7f, 500f, 60f, 1080f), 24f) && Near(ViewRules.BoxPixels(0.7f, 0f, 60f, 1080f), 24f));
+        Check.That("sound: full close up, silent from the hearing range on", Near(ViewRules.Volume(5f, ViewRules.ReconHearing), 1f) && ViewRules.Volume(ViewRules.ReconHearing, ViewRules.ReconHearing) == 0f && ViewRules.Volume(400f, ViewRules.StrikeHearing) == 0f);
+        Check.That("sound: recon 120 m, strike 200 m", ViewRules.ReconHearing == 120f && ViewRules.StrikeHearing == 200f);
+        Check.That("sound: still heard at 100 m for a strike drone, fading with distance", ViewRules.Volume(100f, ViewRules.StrikeHearing) > 0.04f && ViewRules.Volume(50f, ViewRules.ReconHearing) > ViewRules.Volume(100f, ViewRules.ReconHearing));
+
         string hitbox = File.ReadAllText(Src + "Helpers/Hitbox.cs");
-        Check.That("hitbox: a convex hull grown around its centre by 1.35", hitbox.Contains("public const float Scale = 1.35f") && hitbox.Contains("vertices[i] = center + (vertices[i] - center) * scale") && hitbox.Contains("hull.sharedMesh = bigger"));
-        Check.That("hitbox: never grown twice", hitbox.Contains("EndsWith(Grown)") && hitbox.Contains("bigger.name = original.name + Grown"));
-        Check.That("hitbox: body, battery and payload hulls grown with the drone's references", droneRefs.Contains("Hitbox.Enlarge(BallisticCollider)") && droneRefs.Contains("Hitbox.Enlarge(BatteryController.BallisticCollider)") && droneRefs.Contains("Hitbox.Enlarge(payloadHull.BallisticCollider)"));
+        Check.That("hitbox: a box beside the drone's hull, the hull's mesh left alone", hitbox.Contains("AddComponent<BoxCollider>()") && hitbox.Contains("ViewRules.HitboxSize(") && !hitbox.Contains(".vertices") && !hitbox.Contains(".sharedMesh ="));
+        Check.That("hitbox: a trigger when bullets can hit triggers, so flying is unchanged", hitbox.Contains("Physics.queriesHitTriggers"));
+        Check.That("hitbox: the old mesh growth is gone", !droneRefs.Contains("Hitbox.Enlarge"));
+        Check.That("hitbox: only bot drones get it, and the local pilot taking one removes it", File.ReadAllText(Src + "Bots/BotPilot.cs").Contains("Hitbox.AddBulletBox(") && droneRefs.Contains("Hitbox.RemoveBulletBox("));
         Check.That("aim: direction between two points", (AutopilotRules.Direction(new Vector3(0, 0, 0), new Vector3(0, 0, 5)) - Vector3.forward).magnitude < 1e-5f);
         Check.That("aim: no distance is forward", AutopilotRules.Direction(Vector3.zero, Vector3.zero) == Vector3.forward);
 
@@ -102,7 +126,9 @@ static class BotAiChecks
         foreach (string member in new[] { "FlyTo(Component drone, Vector3 point, float turn)", "Attack(Component drone, Vector3 target)",
                      "Land(Component drone)", "Hover(Component drone)", "Release(Component drone)", "State(Component drone)",
                      "FindDropped(IPlayer pilot)", "TakeControl(Component drone)",
-                     "Steer(Component drone, float climb, float forward, float side, float turn)" })
+                     "Steer(Component drone, float climb, float forward, float side, float turn)",
+                     "ComeFrom(Component drone, Vector3 direction, float spreadDegrees)",
+                     "Circle(Component drone, Vector3 centre, float radius, float height)" })
         {
             Check.That("bot pilot api: " + member, pilot.Contains("public static") && pilot.Contains(member));
         }
@@ -110,6 +136,7 @@ static class BotAiChecks
         Check.That("bot pilot: takes an FPV drone as well as a recon drone", pilot.Contains("drone is ReconDroneController recon") && pilot.Contains("drone is FPVDroneController fpv"));
         Check.That("bot pilot: an FPV drone flies on its own mouse-aim bot flight", pilot.Contains("fpv.OnPilotEnter(false)") && pilot.Contains("fpv.BotHold()"));
         Check.That("bot pilot: every bot drone gets the autopilot", pilot.Contains("AddComponent<BotDroneAutopilot>()") && pilot.Contains("autopilot.Bind(drone as BaseDroneController)"));
+        Check.That("bot pilot: a bot drone fades to silence at its hearing range", pilot.Contains("AudioRolloffMode.Custom") && pilot.Contains("SetCustomCurve(AudioSourceCurveType.CustomRolloff") && pilot.Contains("ViewRules.ReconHearing") && pilot.Contains("ViewRules.StrikeHearing"));
         Check.That("bot pilot: attack is the strike drone's", pilot.Contains("!(drone is FPVDroneController)"));
         Check.That("bot pilot: DropFresh drops a fresh copy of a drone item", pilot.Contains("DropFresh(IPlayer pilot, Item source)") && pilot.Contains("BotSupply.DropFresh(pilot, source)"));
 
@@ -123,6 +150,7 @@ static class BotAiChecks
         Check.That("autopilot: its own try/catch, logged once", autopilot.Contains("catch (Exception ex)") && autopilot.Contains("Bot drone autopilot stopped"));
         Check.That("autopilot: strike follows the rules", autopilot.Contains("AutopilotRules.NextPhase(") && autopilot.Contains("AutopilotRules.StrikeInput(") && autopilot.Contains("AutopilotRules.ShouldArm(") && autopilot.Contains("AutopilotRules.ShouldDetonateAirburst("));
         Check.That("autopilot: the cruise height is picked at random per attack, and the aim comes from the rules", autopilot.Contains("UnityEngine.Random.Range(AutopilotRules.StrikeCruiseMin, AutopilotRules.StrikeCruiseMax)") && autopilot.Contains("AutopilotRules.StrikeAim("));
+        Check.That("autopilot: circles by the rules", autopilot.Contains("ApproachRules.CircleGoal("));
         Check.That("autopilot: recon steers by the rules", autopilot.Contains("AutopilotRules.ReconStick(") && autopilot.Contains("AutopilotRules.ReconClimb("));
         Check.That("autopilot: sets off a trigger payload with ToggleArmed", autopilot.Contains("airburst.ToggleArmed()"));
         Check.That("autopilot: never arms a dud", autopilot.Contains("!payload.IsDud"));
@@ -139,16 +167,15 @@ static class BotAiChecks
         Check.That("fpv bot flight: leaves bot mode when the pilot exits", controller.Contains("IsBotPiloted = false;"));
         Check.That("fpv bot flight: the landing reads the height above ground", controller.Contains("public float HeightNow => _height;"));
 
-        // ---- Dev aid: drone outlines through walls (Components/DroneOutline.cs) ----
+        // ---- Dev aid: a box round every drone, through walls (Components/DroneOutline.cs) ----
         string outline = File.ReadAllText(Src + "Components/DroneOutline.cs");
-        Check.That("drone outline: the same through-walls silhouette recipe as DevTools' chams", outline.Contains("Hidden/Internal-Colored") && outline.Contains("SetInt(\"_ZTest\", 8)") && outline.Contains("SetInt(\"_ZWrite\", 0)") && outline.Contains("renderQueue = 4000"));
-        Check.That("drone outline: walks every active drone, skips ones in a pack or going off", outline.Contains("BotDroneListener.ActiveDrones") && outline.Contains("dc.IsInInventory") && outline.Contains("dc.IsAboutToBeDestroyed"));
-        Check.That("drone outline: your drones and other pilots' get their own colour", outline.Contains("ReferenceEquals(dc.Owner, local) ? OwnMat() : OtherMat()"));
-        Check.That("drone outline: originals are put back when off or the drone is gone", outline.Contains("skin.Rend.sharedMaterials = skin.Orig") && outline.Contains("if (!GeneralConfig.OutlineDrones.Value)"));
-        Check.That("drone outline: own meshes only, no particles or trails", outline.Contains("!(rend is MeshRenderer) && !(rend is SkinnedMeshRenderer)"));
-        Check.That("drone outline: started with the raid, its own try/catch", File.ReadAllText(Src + "Patches/GameStartedPatch.cs").Contains("AddComponent<DroneOutline>()") && outline.Contains("Drone outlines stopped"));
+        Check.That("drone box: drawn on screen with the distance, sized by the rules", outline.Contains("void OnGUI()") && outline.Contains("ViewRules.BoxPixels(") && outline.Contains("WorldToViewportPoint") && outline.Contains("+ \" m\""));
+        Check.That("drone box: no colour paint any more", !outline.Contains("sharedMaterials") && !outline.Contains("Hidden/Internal-Colored"));
+        Check.That("drone box: walks every active drone, skips ones in a pack or going off", outline.Contains("BotDroneListener.ActiveDrones") && outline.Contains("dc.IsInInventory") && outline.Contains("dc.IsAboutToBeDestroyed"));
+        Check.That("drone box: your drones and other pilots' get their own colour", outline.Contains("ReferenceEquals(dc.Owner, local)") && outline.Contains("mine ? _own : _other"));
+        Check.That("drone box: started with the raid, its own try/catch", File.ReadAllText(Src + "Patches/GameStartedPatch.cs").Contains("AddComponent<DroneOutline>()") && outline.Contains("Drone boxes stopped"));
         string general = File.ReadAllText(Src + "Config/GeneralConfig.cs");
-        Check.That("drone outline: F12 toggle and colours, off by default", general.Contains("\"Show Drone Outlines\", false") && general.Contains("\"Drone Outline Color (yours)\", \"#33E0FF\"") && general.Contains("\"Drone Outline Color (others)\", \"#FF5A2A\""));
+        Check.That("drone box: F12 toggle and colours, off by default", general.Contains("\"Show Drone Outlines\", false") && general.Contains("\"Drone Outline Color (yours)\", \"#33E0FF\"") && general.Contains("\"Drone Outline Color (others)\", \"#FF5A2A\""));
 
         // ---- Shot drones (George, 2026-12-20): a small burst on the hit; an FPV drone is a dud that falls ----
         string hit = File.ReadAllText(Src + "Helpers/HitFeedback.cs");

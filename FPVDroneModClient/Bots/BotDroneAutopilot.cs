@@ -19,7 +19,8 @@ namespace FPVDroneModClient.Bots
             FlyTo,  // go to a point and hold there
             Attack, // strike drone: takeoff, cruise, dive at the target; arm and set off the payload
             Land,   // go down and sit on the ground
-            Hover   // hold where it is
+            Hover,  // hold where it is
+            Circle  // strike drone: round and round a point (somebody indoors)
         }
 
         private BaseDroneController _drone;
@@ -33,6 +34,11 @@ namespace FPVDroneModClient.Bots
         private AutopilotRules.StrikePhase _phase = AutopilotRules.StrikePhase.None;
         private float _cruiseHeight = (AutopilotRules.StrikeCruiseMin + AutopilotRules.StrikeCruiseMax) * 0.5f;
         private bool _armed;
+        private float _attackBearing;
+        private bool _hasBearing;
+        private float _radius = ApproachRules.RadiusMin;
+        private float _circleRadius;
+        private float _circleHeight;
         private bool _failed;
 
         // Getting unstuck (George, 2026-12-20: caught on trees after launch).
@@ -72,22 +78,42 @@ namespace FPVDroneModClient.Bots
         {
             if (_order != Order.Attack)
             {
+                var from = _drone != null ? _drone.transform.position : transform.position;
                 if (!_hasLaunch)
                 {
                     _hasLaunch = true;
-                    _launch = _drone != null ? _drone.transform.position : transform.position;
+                    _launch = from;
                     _armed = false;
                 }
-                if (_phase == AutopilotRules.StrikePhase.Done || _phase == AutopilotRules.StrikePhase.None)
+                _phase = AutopilotRules.StrikePhase.None;
+                // Cruise height and swing side vary from launch to launch (George, 2026-12-19 and 20).
+                _cruiseHeight = UnityEngine.Random.Range(AutopilotRules.StrikeCruiseMin, AutopilotRules.StrikeCruiseMax);
+                _radius = ApproachRules.Radius(AutopilotRules.FlatDistance(from, target));
+                if (!_hasBearing)
                 {
-                    _phase = AutopilotRules.StrikePhase.None;
-                    // Cruise height varies from launch to launch (George, 2026-12-19).
-                    _cruiseHeight = UnityEngine.Random.Range(AutopilotRules.StrikeCruiseMin, AutopilotRules.StrikeCruiseMax);
+                    _attackBearing = ApproachRules.SideBearing(target, from, UnityEngine.Random.value, UnityEngine.Random.value - 0.5f);
+                    _hasBearing = true;
                 }
                 _startedAt = Time.time;
                 StartOrder(Order.Attack);
             }
             _point = target;
+        }
+
+        // The final run of the attack comes from this direction (world), give or take the spread. Set before or during
+        // an attack.
+        public void ComeFrom(Vector3 direction, float spreadDegrees)
+        {
+            _attackBearing = ApproachRules.AttackBearing(direction, spreadDegrees, UnityEngine.Random.Range(-1f, 1f));
+            _hasBearing = true;
+        }
+
+        public void Circle(Vector3 centre, float radius, float height)
+        {
+            StartOrder(Order.Circle);
+            _point = centre;
+            _circleRadius = radius;
+            _circleHeight = height;
         }
 
         public void Land()
@@ -199,6 +225,13 @@ namespace FPVDroneModClient.Bots
             if (Unstick(fpv, at))
                 return;
 
+            if (_order == Order.Circle)
+            {
+                var goal = ApproachRules.CircleGoal(_point, at, _circleRadius, _point.y + _circleHeight);
+                Aim(fpv, at, goal, new FlightInput { Forward = AutopilotRules.CircleForward });
+                return;
+            }
+
             if (_order == Order.FlyTo)
             {
                 var toPoint = _point - at;
@@ -213,7 +246,7 @@ namespace FPVDroneModClient.Bots
 
             // Attack.
             var elapsed = Time.time - _startedAt;
-            _phase = AutopilotRules.NextPhase(_phase, _launch, at, _point, elapsed, _cruiseHeight);
+            _phase = AutopilotRules.NextPhase(_phase, _launch, at, _point, elapsed, _cruiseHeight, _attackBearing, _radius);
             if (_phase == AutopilotRules.StrikePhase.Done)
             {
                 fpv.BotHold();
@@ -221,8 +254,8 @@ namespace FPVDroneModClient.Bots
             }
 
             var distance = Vector3.Distance(at, _point);
-            var aim = AutopilotRules.StrikeAim(_phase, _launch, at, _point, _cruiseHeight);
-            _input = AutopilotRules.StrikeInput(_phase, distance);
+            var aim = AutopilotRules.StrikeAim(_phase, _launch, at, _point, _cruiseHeight, _attackBearing, _radius);
+            _input = AutopilotRules.StrikeInput(_phase);
             _aimYaw = AutopilotRules.AimYaw(aim);
             fpv.BotSteer(_input, _aimYaw, AutopilotRules.AimPitch(aim));
 

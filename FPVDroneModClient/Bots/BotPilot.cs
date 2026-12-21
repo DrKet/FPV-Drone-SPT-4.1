@@ -4,6 +4,7 @@ using FPVDroneModClient.Components;
 using FPVDroneModClient.Components.Base;
 using FPVDroneModClient.Components.Drone;
 using FPVDroneModClient.Components.Jamming;
+using FPVDroneModClient.Helpers;
 using UnityEngine;
 
 namespace FPVDroneModClient.Bots
@@ -14,16 +15,14 @@ namespace FPVDroneModClient.Bots
     //
     // Two ways to fly, one per drone at a time:
     //   - Steer: the caller supplies the recon drone's stick inputs every tick (the Senezh recon drone does this).
-    //   - FlyTo, Attack, Land, Hover: the drone's BotDroneAutopilot flies it, for either drone type. Senezh's strike
+    //   - FlyTo, Attack, Circle, Land, Hover: the drone's BotDroneAutopilot flies it, for either drone type. Senezh's strike
     //     drone uses Attack.
     // The bot's drone has no player's camera or keys; DroneInput stays disabled, so the keyboard never overwrites it.
     public static class BotPilot
     {
-        // A player's own drone plays at full volume only within 1 m; a bot's drone overhead would be silent. Full volume
-        // within this distance (m), fading out to the max (m) (George, 2026-12-15; 20 m sounded too close at 50 m up).
-        // George, 2026-12-20: movement and approach a little louder than 5 m gave.
-        private const float BotSoundMinDistance = 8f;
-        private const float BotSoundMaxDistance = 250f;
+        // A player's own drone plays at full volume only within 1 m; a bot's drone overhead would be silent.
+        // George, 2026-12-20: full volume within ViewRules.SoundMinDistance and silent from the hearing range of the
+        // drone's type on (ViewRules.Volume); Unity's logarithmic rolloff stayed faint everywhere past maxDistance.
 
         // The drone this player dropped that is out in the world, or null. Either type: the signaller's recon drone,
         // or the operator's strike drone.
@@ -52,7 +51,8 @@ namespace FPVDroneModClient.Bots
                 if (recon.IsAboutToBeDestroyed) return false;
                 recon.GetReferences();
                 recon.OnPilotEnter(false);
-                Quiet(recon.DroneSoundController);
+                Quiet(recon.DroneSoundController, ViewRules.ReconHearing);
+                Hitbox.AddBulletBox(recon);
                 recon.SignalController.DistanceStrength = 1f;
                 Steer(recon, 0f, 0f, 0f, 0f);
                 Prepare(recon);
@@ -64,7 +64,8 @@ namespace FPVDroneModClient.Bots
                 if (fpv.IsAboutToBeDestroyed) return false;
                 fpv.GetReferences();
                 fpv.OnPilotEnter(false);
-                Quiet(fpv.DroneSoundController);
+                Quiet(fpv.DroneSoundController, ViewRules.StrikeHearing);
+                Hitbox.AddBulletBox(fpv);
                 fpv.SignalController.DistanceStrength = 1f;
                 fpv.BotHold();
                 Prepare(fpv);
@@ -106,6 +107,24 @@ namespace FPVDroneModClient.Bots
             return true;
         }
 
+        // Strike drone only: the final run of the attack comes from this direction (world), give or take the spread.
+        public static bool ComeFrom(Component drone, Vector3 direction, float spreadDegrees)
+        {
+            var autopilot = AutopilotOf(drone);
+            if (autopilot == null || !(drone is FPVDroneController)) return false;
+            autopilot.ComeFrom(direction, spreadDegrees);
+            return true;
+        }
+
+        // Strike drone only: round and round the centre at this radius and height above it.
+        public static bool Circle(Component drone, Vector3 centre, float radius, float height)
+        {
+            var autopilot = AutopilotOf(drone);
+            if (autopilot == null || !(drone is FPVDroneController)) return false;
+            autopilot.Circle(centre, radius, height);
+            return true;
+        }
+
         // Go down and sit on the ground.
         public static bool Land(Component drone)
         {
@@ -133,7 +152,7 @@ namespace FPVDroneModClient.Bots
             return true;
         }
 
-        // What the autopilot is doing: "None", "FlyTo", "Land", "Hover", or "Attack:<phase>" ("Attack:Takeoff").
+        // What the autopilot is doing: "None", "FlyTo", "Land", "Hover", "Circle", or "Attack:<phase>" ("Attack:Takeoff").
         public static string State(Component drone)
         {
             var autopilot = AutopilotOf(drone);
@@ -181,13 +200,27 @@ namespace FPVDroneModClient.Bots
             return BotSupply.DropFresh(pilot, source);
         }
 
-        private static void Quiet(DroneSoundController sound)
+        // Silent from the hearing range on: the curve is over 0 to 1 of maxDistance.
+        private static void Quiet(DroneSoundController sound, float hearing)
         {
-            if (sound && sound.AudioSource)
+            if (!sound || !sound.AudioSource)
+                return;
+
+            const int Keys = 32;
+            var curve = new AnimationCurve();
+            for (var i = 0; i <= Keys; i++)
             {
-                sound.AudioSource.minDistance = BotSoundMinDistance;
-                sound.AudioSource.maxDistance = BotSoundMaxDistance;
+                var share = (float)i / Keys * i / Keys; // closer keys near the drone, where it falls fastest
+                curve.AddKey(share, ViewRules.Volume(share * hearing, hearing));
             }
+            for (var i = 0; i < curve.length; i++)
+            {
+                curve.SmoothTangents(i, 0f);
+            }
+            sound.AudioSource.minDistance = ViewRules.SoundMinDistance;
+            sound.AudioSource.maxDistance = hearing;
+            sound.AudioSource.rolloffMode = AudioRolloffMode.Custom;
+            sound.AudioSource.SetCustomCurve(AudioSourceCurveType.CustomRolloff, curve);
         }
 
         private static void Prepare(Component drone)

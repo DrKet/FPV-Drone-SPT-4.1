@@ -40,3 +40,10 @@ as before. It used to vanish with no effect and no sound.
   drone and it isn't bot-piloted; 1 (full 3D) for every other drone — a Senezh operator's strike drone, a
   recon drone, another player's in co-op. Before, `spatialBlend` was set once in `OnPilotEnter`, so it was
   right for bots (already 1), but nothing re-asserted it.
+
+### Silent past the hearing range (2026-12-20)
+
+Unity's logarithmic rolloff stops fading at `maxDistance` and stays faint forever, so George heard a recon drone from
+over 400 m. `BotPilot.Quiet` now sets a custom rolloff curve from `ViewRules.Volume`: full within 8 m, the usual
+1/distance falloff, and exactly 0 from 120 m for the recon drone and 200 m for the strike drone. This replaces the
+250 m maximum above.
