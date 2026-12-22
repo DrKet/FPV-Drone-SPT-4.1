@@ -29,14 +29,6 @@ namespace FPVDroneModClient.Helpers
             return true;
         }
 
-        /// <summary>
-        /// A jolt of this much (m/s) in one physics step is the drone running into something: the flight model can't
-        /// change its speed that fast.
-        /// </summary>
-        public const float ImpactChange = 3f;
-
-        public static bool Impact(Vector3 before, Vector3 now) => (now - before).magnitude >= ImpactChange;
-
         /// <summary>A living player who isn't the drone's own pilot.</summary>
         public static bool Counts(bool alive, string profileId, string pilotProfileId)
         {

@@ -24,10 +24,6 @@ George, 2026-12-15: a frag drone flew into a bot and didn't go off; it went off 
   player at this computer when the owner isn't known. Body parts map to their player through `BodyPartCollider.Player`,
   the player's own collider through `GameWorld.GetPlayerByCollider`.
 - The trigger still works as before, for the ground, water, walls and the BTR. A payload goes off once.
-- A bot's armed drone also goes off on any hard jolt (2026-12-22): 3 m/s or more of velocity change in one physics
-  step (`ContactRule.Impact`; the flight model itself stays under 1). Before, a miss could strike the ground on the
-  frame, the small trigger underneath never touching, bounce, and fly back at the target. The player's own drone is
-  unchanged. Log: "Contact payload went off on impact".
 - If the sweep throws, it logs, stops, and the trigger alone is left.
 
 ## Log lines (always on, one or two per drone)

@@ -1,5 +1,3 @@
-using System.IO;
-using FPVDroneModClient.Flight;
 using FPVDroneModClient.Helpers;
 using UnityEngine;
 
@@ -22,13 +20,5 @@ static class ContactChecks
         // Why the path and not the moment: at boost speed a physics step (1/60 s) covers more than a body is wide,
         // so the payload can be in front of a bot at one step and past it at the next.
         Check.That("contact: at 40 m/s a step is wider than a body (0.7 m)", 40f / 60f - ContactRule.Radius * 2f > 0.3f);
-
-        // George, 2026-12-22: a bot's armed drone that misses must go off where it hits, not bounce and come back.
-        var fast = new Vector3(0, 0, 33f);
-        var turned = fast + FlightModel.Acceleration(-fast, fast, 0.02f, new FlightSettings()) * 0.02f;
-        Check.That("impact: the hardest the flying can change speed in one step is not a hit", !ContactRule.Impact(fast, turned));
-        Check.That("impact: bouncing off the ground at dive speed is", ContactRule.Impact(new Vector3(0, -15f, 20f), new Vector3(0, 6f, 14f)));
-        Check.That("impact: a shallow strike on the ground at speed is", ContactRule.Impact(new Vector3(20f, -4f, 0), new Vector3(19f, 0, 0)));
-        Check.That("impact: stopped dead on a wall is", ContactRule.Impact(new Vector3(18f, 0, 0), Vector3.zero));
     }
 }
