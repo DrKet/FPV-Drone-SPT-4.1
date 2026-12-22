@@ -1,6 +1,7 @@
 using System;
 using EFT;
 using FPVDroneModClient.Components.Base;
+using FPVDroneModClient.Components.Drone;
 using UnityEngine;
 using Comfort.Common;
 using EFT.Ballistics;
@@ -20,6 +21,8 @@ namespace FPVDroneModClient.Components.Payloads
         private static readonly Collider[] HereHits = new Collider[16];
         private Vector3 _lastPosition;
         private bool _havePosition;
+        private Vector3 _lastVelocity;
+        private bool _haveVelocity;
         private bool _reported;
         private bool _wentOff;
         private bool _broken;
@@ -27,6 +30,7 @@ namespace FPVDroneModClient.Components.Payloads
         private void OnEnable()
         {
             _havePosition = false;
+            _haveVelocity = false;
             _reported = false;
             _wentOff = false;
         }
@@ -39,6 +43,7 @@ namespace FPVDroneModClient.Components.Payloads
             try
             {
                 Vector3 position = transform.position;
+                float jolt = Jolt();
                 if (!IsArmed || _wentOff)
                 {
                     _lastPosition = position;
@@ -50,6 +55,16 @@ namespace FPVDroneModClient.Components.Payloads
                 {
                     _reported = true;
                     ReportTrigger();
+                }
+
+                // George, 2026-12-22: a bot's drone that misses used to bounce off the ground on its frame, the small
+                // trigger underneath never touching, and fly back at him. Armed, it goes off on whatever it runs into.
+                if (jolt >= ContactRule.ImpactChange)
+                {
+                    _wentOff = true;
+                    Plugin.Logger?.LogInfo($"Contact payload went off on impact: {jolt:F0} m/s jolt");
+                    Detonate();
+                    return;
                 }
 
                 Player touched = _havePosition ? FindPlayer(_lastPosition, position) : null;
@@ -68,6 +83,24 @@ namespace FPVDroneModClient.Components.Payloads
                 _broken = true;
                 Plugin.Logger?.LogError($"Contact payload: checking for bodies on its path failed, left to its trigger. {ex}");
             }
+        }
+
+        // How hard the drone was knocked since the last physics step, for a bot's drone only (the player's own goes
+        // off as before). 0 when there is nothing to compare.
+        private float Jolt()
+        {
+            var fpv = DroneController as FPVDroneController;
+            if (fpv == null || !fpv.IsBotPiloted || !fpv.RigidBody)
+            {
+                _haveVelocity = false;
+                return 0f;
+            }
+
+            Vector3 velocity = fpv.RigidBody.velocity;
+            float jolt = _haveVelocity && ContactRule.Impact(_lastVelocity, velocity) ? (velocity - _lastVelocity).magnitude : 0f;
+            _lastVelocity = velocity;
+            _haveVelocity = true;
+            return jolt;
         }
 
         private Player FindPlayer(Vector3 from, Vector3 to)
