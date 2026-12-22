@@ -94,6 +94,9 @@ namespace FPVDroneModClient.Components.Drone
             MotorCut = true;
             Thrust = 0f;
             _input = default;
+            // The motor loop would idle on as it falls (George, 2026-12-22). Taking the drone again starts it.
+            if (DroneSoundController && DroneSoundController.AudioSource)
+                DroneSoundController.AudioSource.Stop();
         }
 
         public override void ApplyPitch(float amount)

@@ -15,7 +15,8 @@ George, 2026-12-20 (after the second raid).
      payload is a dud"); the fuse event goes out disarmed.
   3. `CutMotors()` — `FPVDroneController.MotorCut` turns the mouse-aim flight model's force off (and the
      original flight's thrust and roll/pitch/yaw input); `BotDroneAutopilot` stops steering. Gravity takes it
-     down. (The drone's drag is 0 in mouse-aim flight, so it drops properly.)
+     down. (The drone's drag is 0 in mouse-aim flight, so it drops properly.) It also stops the motor sound
+  (2026-12-22: the loop idled on while it fell and lay there); taking the drone again starts it.
 - A second hit does nothing more (the payload is already a dud; only the impact pops again).
 - On the ground it stays a dud. Like a jammed drone, taking it again with signal clears the dud
   (`OnPilotEnter` → `ClearDud`, `MotorCut = false`), so a recovered drone can be armed and flown again.

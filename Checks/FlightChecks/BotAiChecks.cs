@@ -366,5 +366,8 @@ static class BotAiChecks
         Check.That("hit: a shot FPV drone is felt, made a dud and its motors cut; a recon drone drops after the burst", droneFile.Contains("HitFeedback.Sparks(damageInfo, transform.position)") && droneFile.Contains("payload.MakeDud(\"was shot\")") && droneFile.Contains("CutMotors();") && droneFile.Contains("DestroyDrone();"));
         Check.That("hit: the flight model's force is cut when the drone is shot down", controller.Contains("bool powered = !MotorCut &&") && controller.Contains("public override void CutMotors()") && controller.Contains("MotorCut ? default : DroneInput.ReadFlightInput()"));
         Check.That("hit: the autopilot stops steering a shot-down drone", autopilot.Contains("down.MotorCut"));
+        string cut = controller.Substring(controller.IndexOf("public override void CutMotors()"));
+        cut = cut.Substring(0, cut.IndexOf("public override void ApplyPitch"));
+        Check.That("hit: a shot-down drone's motor sound stops", cut.Contains("DroneSoundController.AudioSource.Stop()"));
     }
 }
