@@ -19,6 +19,9 @@ official release; for the original, use the link above.
 
 **No goggles, and pairing** (F12, `0. General`)
 - The FPV goggles are gone: holding the controller is enough to fly.
+- **Updating from a version with the goggles?** Sell or throw away every pair first, on every profile, while the old
+  version is still installed. Then delete the old `FPVDroneModClient` and `FPVDroneModServer` folders before copying in
+  the new ones, or the old goggles files stay behind.
 - **Pair Dropped Drones**, on by default: a drone you drop is paired at once. When it's gone, the last drone you
   dropped or picked that's still out takes over. Use still switches between drones.
 
