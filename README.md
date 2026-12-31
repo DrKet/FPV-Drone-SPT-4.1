@@ -41,6 +41,11 @@ official release; for the original, use the link above.
 - Remote Business starts at level 15 (it asked for level 99), and any drone hit counts for First Deployment, not
   only head hits.
 
+**PMC bots with strike drones**
+- About one PMC bot a raid carries one or two FPV strike drones and launches them at somebody he has seen. The drone only
+  follows what it can see, so breaking its line of sight shakes it off. How many carry one is set in the server mod's
+  `config/pmcdrones.json` (`chance`, percent); F12, `8. PMC Drones` turns their use off. See `docs/pmc-strike-drones.md`.
+
 **For other mods**
 - A bot can fly either drone (`Bots/BotPilot.cs`, `Bots/BotDroneAutopilot.cs`, `docs/bot-drone-ai.md`): the
   recon drone on sticks or `FlyTo`/`Hover`/`Land`, and the FPV strike drone with the mouse-aim flight model

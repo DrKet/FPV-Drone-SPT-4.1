@@ -1,8 +1,9 @@
 # PMC bots with strike drones
 
-Design, 2026-12-30. George asked for a design first. **Not approved yet, nothing built.**
+Design, 2026-12-30, approved by George the same day. Built, and seen in one raid (below).
+What changed while building is under "Built differently".
 
-Points marked **(for George)** are my picks. Change any of them freely.
+Points marked **(for George)** were my picks; he took them as they are.
 
 ## Goal
 
@@ -161,8 +162,27 @@ Each step ends with something to try.
 PMCs with recon drones, two pilots working together, drones for scavs or bosses, other payloads, and drones hunting
 players by sound.
 
-## For George to decide
+## Built differently
 
-1. How often: 5% per PMC (about one a raid)?
-2. Fair sight: the drone only follows what he or the drone can see?
-3. Loot: can you keep the drones you find on him?
+- **Sneaking up on him.** The design said any enemy within 40 m makes him let go. He would then sense somebody behind him,
+  so now he has to know they are there: seen in the last 20 seconds, or within 10 m.
+- **No blind dives.** Some attacks start their dive from up to 65 m, before the drone could look for anybody. On its way to a
+  last known place the drone breaks such a dive off and looks round instead. Only a drone that sees somebody dives.
+- **SAIN and sight.** Read in SAIN's code: it runs the game's own look check, so `PersonalLastSeenTime` is filled in. The log
+  line "sees his first enemy" shows it in a raid.
+- No second class for the drone's kit on the client: the pilot switches himself off when he carries none.
+
+## First raid, 2026-12-30
+
+11 PMCs carried drones. Seven went for cover, five drones went up: two at George (both hit him), three at Partisan, Knight
+and Big Pipe. SAIN did not get in the way. One drone switched between chasing and looking round eleven times and never
+dived: any branch in its line of sight ended the chase and started the attack over. It now keeps chasing for 2 seconds.
+
+## Reading a raid
+
+`BepInEx/LogOutput.log`, lines starting with `PMC drone:`: carries, sees his first enemy, takes cover to launch, launches,
+the drone sees / looks round / circles / lands, lets go of the controls and why, is gone / was shot down, and why he
+doesn't launch (at most every 30 s).
+
+Server test, 2026-12-30: at 100% every PMC with room had a kit (116 of 130 on Customs), none on Factory, Labs or the
+Labyrinth, none below level 15, nobody but BEAR and USEC bots, every drone complete. At the default 5%: 64 of 1,400.

@@ -17,6 +17,7 @@
     <Compile Include="..\..\FPVDroneModClient\Bots\Avoidance.cs" Link="Bots\Avoidance.cs" />
     <Compile Include="..\..\FPVDroneModClient\Helpers\ViewRules.cs" Link="Helpers\ViewRules.cs" />
     <Compile Include="..\..\FPVDroneModClient\Helpers\FisheyeRules.cs" Link="Helpers\FisheyeRules.cs" />
+    <Compile Include="..\..\FPVDroneModClient\Bots\Pmc\PmcStrikeRules.cs" Link="Pmc\PmcStrikeRules.cs" />
     <Compile Include="..\..\FPVDroneModServer\Services\PmcDroneRules.cs" Link="Pmc\PmcDroneRules.cs" />
     <Reference Include="UnityEngine.CoreModule">
       <HintPath>$(SptPath)\EscapeFromTarkov_Data\Managed\UnityEngine.CoreModule.dll</HintPath>

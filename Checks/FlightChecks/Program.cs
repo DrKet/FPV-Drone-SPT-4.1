@@ -11,6 +11,7 @@ static class Program
         BotAiChecks.Run();
         FisheyeChecks.Run();
         PmcKitChecks.Run();
+        PmcStrikeChecks.Run();
         return Check.Finish();
     }
 }

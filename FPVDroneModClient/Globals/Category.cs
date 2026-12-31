@@ -11,6 +11,7 @@ namespace FPVDroneModClient.Globals
         public static string Explosion = "Explosions";
         public static string Flight = "Flight";
         public static string FlightBinds = "Flight Keybinds";
+        public static string PmcDrones = "PMC Drones";
 
         public static string Format(int order, string category)
         {

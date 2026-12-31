@@ -2,6 +2,7 @@ using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using DrakiaXYZ.BigBrain.Brains;
+using EFT;
 using EFT.InventoryLogic;
 using FPVDroneModClient.Bots.Layers;
 using FPVDroneModClient.Config;
@@ -11,6 +12,7 @@ using FPVDroneModClient.Items;
 using FPVDroneModClient.Models;
 using SPT.Reflection.Patching;
 using System;
+using System.Collections.Generic;
 using WTTClientCommonLib.Helpers;
 
 namespace FPVDroneModClient
@@ -42,6 +44,7 @@ namespace FPVDroneModClient
             PostProcessConfig.Bind(5, Category.PP, Config);
             FlightConfig.Bind(6, Category.Flight, Config);
             FlightConfig.BindKeys(7, Category.FlightBinds, Config);
+            PmcDroneConfig.Bind(8, Category.PmcDrones, Config);
 
             AssetHelper.LoadBundles();
             AssetHelper.LoadAssets();
@@ -53,6 +56,10 @@ namespace FPVDroneModClient
                 9999 // wtf :waytoodank: TODO: rewrite ai stuff
             );
             
+            // PMC bots with strike drones (docs/pmc-strike-drones.md). By role: SPT gives PMCs all kinds of brains.
+            BrainManager.AddCustomLayer(typeof(PmcPilotLayer), BotGlobals.AllBrainNames, PmcPilotLayer.LayerPriority,
+                new List<WildSpawnType> { WildSpawnType.pmcBEAR, WildSpawnType.pmcUSEC });
+
             Type itemType = typeof(Item);
             SortHelper.InsertAfter(typeof(DroneItem), itemType);
             SortHelper.InsertAfter(typeof(PayloadItem), itemType);
