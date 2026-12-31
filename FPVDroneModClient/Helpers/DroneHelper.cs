@@ -15,7 +15,6 @@ using System;
 using System.Collections.Generic;
 using FPVDroneModClient.Components.Base;
 using FPVDroneModClient.Components.Drone;
-using FPVDroneModClient.Components.Gear;
 using UnityEngine;
 using NightVision = BSG.CameraEffects.NightVision;
 
@@ -180,20 +179,11 @@ namespace FPVDroneModClient.Helpers
         {
             failReason = EDronePilotFailReason.None;
 
-            Item currentHelmet = PlayerHelper.GetEquipmentItemOfId(ItemIds.HeadsetTemplateId)?.ContainedItem;
             Weapon currentWeapon = PlayerHelper.GetEquippedWeapon();
 
             if (currentWeapon == null || currentWeapon.StringTemplateId != ItemIds.ControllerTemplateId)
             {
                 failReason = EDronePilotFailReason.NoController;
-                return false;
-            }
-
-            // The goggles are only needed with Require FPV Goggles on (off by default in George's dev copy).
-            if (GeneralConfig.RequireGoggles?.Value != false
-                && (currentHelmet == null || currentHelmet.StringTemplateId != ItemIds.HeadsetTemplateId))
-            {
-                failReason = EDronePilotFailReason.NoHelmet;
                 return false;
             }
 
@@ -217,7 +207,6 @@ namespace FPVDroneModClient.Helpers
             return failReason switch
             {
                 EDronePilotFailReason.NoDrone => "NO DRONE".Localized(),
-                EDronePilotFailReason.NoHelmet => "NO HEADSET".Localized(),
                 EDronePilotFailReason.NoDroneNearby => "NO SELECTED OR NEARBY".Localized(), // TODO: add this
                 EDronePilotFailReason.NoSignal => "NO SIGNAL".Localized(),
                 EDronePilotFailReason.NoController => "NO CONTROLLER".Localized(), // shouldn't happen

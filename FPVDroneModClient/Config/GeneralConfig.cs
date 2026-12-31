@@ -11,7 +11,6 @@ namespace FPVDroneModClient.Config
         public static ConfigEntry<bool> EnableTankPermaDeath;
         public static ConfigEntry<float> DroneAudioVolume;
         // George's dev copy, 2026-12-15 (docs/pairing-and-goggles.md).
-        public static ConfigEntry<bool> RequireGoggles;
         public static ConfigEntry<bool> PairDroppedDrones;
 
         // George's dev copy, 2026-12-20: through-walls drone silhouettes, like DevTools' chams for bots.
@@ -40,12 +39,6 @@ namespace FPVDroneModClient.Config
                 new ConfigDescription(
                     "Changes the drone's motor sound volume. and stuff", new AcceptableValueRange<float>(0f, 3f),
                     new ConfigurationManagerAttributes { Order = 970 }
-                )
-            );
-            RequireGoggles = cfg.Bind(formatted, "Require FPV Goggles", false,
-                new ConfigDescription(
-                    "On: you need the FPV goggles on to fly a drone, as in the original mod. Off: the controller in your hands is enough.", null,
-                    new ConfigurationManagerAttributes { Order = 960 }
                 )
             );
             PairDroppedDrones = cfg.Bind(formatted, "Pair Dropped Drones", true,

@@ -17,14 +17,6 @@
             ]
         },
         {
-            "key": "assets/content/items/goggles/dji_goggles.bundle",
-            "dependencyKeys": [
-                "shaders",
-                "cubemaps",
-                "assets/commonassets/physics/physicsmaterials.bundle"
-            ]
-        },
-        {
             "key": "assets/content/items/controller/item_dronecontroller.bundle",
             "dependencyKeys": [
                 "shaders",

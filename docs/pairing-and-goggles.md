@@ -41,3 +41,9 @@ flying was "terrible"). Its F12 setting still offers Original as a fallback.
   list, so its order is who was picked last.
 - Not while the raid ends (no game world) or while you are dead. Errors are logged and swallowed: at worst you press
   Use as before.
+
+## Update, 2026-12-30: the goggles are removed
+
+George: they aren't needed and are annoying to use. The item, its model and view mask, Mechanic's offer, both quest
+rewards, the Require FPV Goggles setting and the eyewear code are gone. The controller alone flies the drone. Pairing
+is unchanged. A profile that still holds the goggles has to get rid of them before updating.

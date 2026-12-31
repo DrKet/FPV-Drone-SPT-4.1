@@ -15,9 +15,8 @@ official release; for the original, use the link above.
 - The pilot no longer sees parts of the drone's own model clipping into the camera view. Other players still see
   the drone.
 
-**Goggles and pairing** (F12, `0. General`)
-- **Require FPV Goggles**, off by default: holding the controller is enough to fly. Turn it on for the original
-  behavior.
+**No goggles, and pairing** (F12, `0. General`)
+- The FPV goggles are gone: holding the controller is enough to fly.
 - **Pair Dropped Drones**, on by default: a drone you drop is paired at once. When it's gone, the last drone you
   dropped or picked that's still out takes over. Use still switches between drones.
 
@@ -31,7 +30,11 @@ official release; for the original, use the link above.
 **Models**
 - New models and textures for both drones, the batteries, the three payloads and the radio controller. The recon
   battery has its own model instead of the game's energy accumulator. The prefabs they sit in (scripts, colliders,
-  sounds, animations) are peinwastaken's, and so are the goggles, the HUD and the quests.
+  sounds, animations) are peinwastaken's, and so are the BTR wrecks, the HUD and the quests.
+
+**Quests**
+- Remote Business starts at level 15 (it asked for level 99), and any drone hit counts for First Deployment, not
+  only head hits.
 
 **For other mods**
 - A bot can fly either drone (`Bots/BotPilot.cs`, `Bots/BotDroneAutopilot.cs`, `docs/bot-drone-ai.md`): the

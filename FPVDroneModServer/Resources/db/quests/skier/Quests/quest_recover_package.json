@@ -236,25 +236,6 @@
                     "traderId": "5a7c2eca46aef81a7ca2145d",
                     "type": "AssortmentUnlock",
                     "unknown": false
-                },
-                {
-                    "availableInGameEditions": [],
-                    "id": "69d23ab9259243709df565ec",
-                    "index": 6,
-                    "items": [
-                        {
-                            "_id": "69d23abb7ed108cfa8f565ed",
-                            "_tpl": "68f51bfb3e92385d1908db68",
-                            "upd": {
-                                "StackObjectsCount": 1
-                            }
-                        }
-                    ],
-                    "loyaltyLevel": 2,
-                    "target": "69d23abb7ed108cfa8f565ed",
-                    "traderId": "5a7c2eca46aef81a7ca2145d",
-                    "type": "AssortmentUnlock",
-                    "unknown": false
                 }
             ]
         },

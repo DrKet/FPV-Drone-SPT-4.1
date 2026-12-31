@@ -25,24 +25,6 @@ namespace FPVDroneModClient.Helpers
             return null;
         }
         
-        public static Slot GetEquipmentItemOfId(string itemId)
-        {
-            Player localPlayer = InstanceHelper.LocalPlayer;
-            InventoryEquipment equipment = localPlayer.Equipment;
-
-            foreach (Slot slot in equipment.Slots)
-            {
-                Item containedItem = slot.ContainedItem;
-
-                if (containedItem != null && containedItem.StringTemplateId == itemId)
-                {
-                    return slot;
-                }
-            }
-
-            return null;
-        }
-        
         public static Slot GetEquipmentSlotOfId(string slotId)
         {
             Player localPlayer = InstanceHelper.LocalPlayer;
