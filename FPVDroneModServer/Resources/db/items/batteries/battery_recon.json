@@ -6,7 +6,7 @@
         "overrideProperties": {
             "ExaminedByDefault": false,
             "Prefab": {
-                "path": "assets/content/items/barter/item_energy_accum/item_energy_accum.bundle",
+                "path": "assets/content/items/batteries/battery_recon.bundle",
                 "rcid": ""
             },
             "Height": 1,
