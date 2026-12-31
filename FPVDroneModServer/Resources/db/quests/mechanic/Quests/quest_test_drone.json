@@ -13,9 +13,7 @@
                     "counter": {
                         "conditions": [
                             {
-                                "bodyPart": [
-                                    "Head"
-                                ],
+                                "bodyPart": [],
                                 "compareMethod": ">=",
                                 "conditionType": "Shots",
                                 "daytime": {
