@@ -28,6 +28,11 @@ official release; for the original, use the link above.
 - A drone that loses its signal carries a dud from then on. A pilot who takes it back with signal can arm it
   again.
 
+**Models**
+- New models and textures for both drones, the batteries, the three payloads and the radio controller. The recon
+  battery has its own model instead of the game's energy accumulator. The prefabs they sit in (scripts, colliders,
+  sounds, animations) are peinwastaken's, and so are the goggles, the HUD and the quests.
+
 **For other mods**
 - A bot can fly either drone (`Bots/BotPilot.cs`, `Bots/BotDroneAutopilot.cs`, `docs/bot-drone-ai.md`): the
   recon drone on sticks or `FlyTo`/`Hover`/`Land`, and the FPV strike drone with the mouse-aim flight model
