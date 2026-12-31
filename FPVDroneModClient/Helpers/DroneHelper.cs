@@ -68,6 +68,7 @@ namespace FPVDroneModClient.Helpers
                 }
             }
 
+            bool wasControlling = IsControllingDrone;
             IsControllingDrone = newState;
 
             Player localPlayer = InstanceHelper.LocalPlayer;
@@ -75,6 +76,7 @@ namespace FPVDroneModClient.Helpers
             InstanceHelper.HudCamera.enabled = newState;
             InstanceHelper.PostProcessCamera.enabled = newState;
             InstanceHelper.StaticEffect.enabled = newState;
+            if (!newState) FisheyeLens.Hide();
             localPlayer.PointOfView = newState ? EPointOfView.ThirdPerson : EPointOfView.FirstPerson;
             Singleton<CommonUI>.Instance.EftBattleUIScreen.CanvasGroup.gameObject.SetActive(!newState);
             PhysicsExtensions.Simulation.UpdateMode = newState ? PhysicsExtensions.Simulation.UpdateModeType.FixedUpdate : PhysicsExtensions.Simulation.UpdateModeType.SmoothSimulate;
@@ -144,8 +146,12 @@ namespace FPVDroneModClient.Helpers
             Camera camera = CameraManager.Instance.Camera;
             if (newState)
             {
-                LastFov = camera.fieldOfView;
-                LastNearClip = camera.nearClipPlane;
+                // Only on the way in: while flying, these are the drone's own.
+                if (!wasControlling)
+                {
+                    LastFov = camera.fieldOfView;
+                    LastNearClip = camera.nearClipPlane;
+                }
                 
                 camera.nearClipPlane = Plugin.CameraNearClip.Value;
                 

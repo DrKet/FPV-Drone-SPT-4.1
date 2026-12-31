@@ -28,6 +28,8 @@ namespace FPVDroneModClient.Config
 
         // drone camera settings
         public static ConfigEntry<float> DroneCameraAngleOffset;
+        public static ConfigEntry<float> FisheyeStrength;
+        public static ConfigEntry<float> CameraFieldOfView;
         
         // customized text
         public static ConfigEntry<bool> EnableCustomizedText;
@@ -107,6 +109,16 @@ namespace FPVDroneModClient.Config
                 "vertical camera angle offset",
                 new AcceptableValueRange<float>(-30f, 30f),
                 new ConfigurationManagerAttributes { Order = 880 }));
+
+            FisheyeStrength = cfg.Bind(formatted, "Fisheye Strength", 0.6f, new ConfigDescription(
+                "How much the strike drone's lens bends the picture. 0 turns it off. The HUD stays straight.",
+                new AcceptableValueRange<float>(0f, 1f),
+                new ConfigurationManagerAttributes { Order = 878 }));
+
+            CameraFieldOfView = cfg.Bind(formatted, "Camera Field Of View", 110f, new ConfigDescription(
+                "How wide the strike drone's camera sees, in the same degrees as the game's own field of view setting. Wider shows more of the map and can cost FPS.",
+                new AcceptableValueRange<float>(50f, 130f),
+                new ConfigurationManagerAttributes { Order = 876 }));
             
             // text
             EnableCustomizedText = cfg.Bind(formatted, "Enable Customized Text", false, new ConfigDescription(

@@ -66,6 +66,16 @@ namespace FPVDroneModClient.Components
 
                 float distance = Vector3.Distance(camera.transform.position, dc.transform.position);
                 float size = ViewRules.BoxPixels(ViewRules.BoxWorldSize, distance, camera.fieldOfView, Screen.height);
+
+                // Seen through the strike drone's lens, the box follows the bent picture.
+                float bend = FisheyeLens.CurrentBend;
+                if (bend > 0f)
+                {
+                    Vector2 onScreen = FisheyeRules.Screen(view, bend);
+                    view = new Vector3(onScreen.x, onScreen.y, view.z);
+                    size = Mathf.Max(ViewRules.BoxMinPixels, size * FisheyeRules.Magnify(onScreen, bend));
+                }
+
                 float left = view.x * Screen.width - size * 0.5f;
                 float top = (1f - view.y) * Screen.height - size * 0.5f;
 

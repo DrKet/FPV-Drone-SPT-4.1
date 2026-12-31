@@ -9,6 +9,7 @@ static class Program
         ContactChecks.Run();
         JammingChecks.Run();
         BotAiChecks.Run();
+        FisheyeChecks.Run();
         return Check.Finish();
     }
 }

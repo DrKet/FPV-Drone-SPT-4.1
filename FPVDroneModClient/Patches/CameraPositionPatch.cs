@@ -26,6 +26,13 @@ namespace FPVDroneModClient.Patches
                 Vector3 dronePos = cameraTransform.position;
                 Quaternion droneAng = cameraTransform.rotation;
 
+                // The strike drone's lens: a wide view, bent (docs/fisheye.md). ControlDrone puts the player's view back.
+                if (DroneHelper.CurrentController is FPVDroneController)
+                {
+                    __instance.Camera.fieldOfView = FPVDroneConfig.CameraFieldOfView.Value;
+                    FisheyeLens.Show();
+                }
+
                 // Mouse-aim flight: the view follows the pilot's aim, with its lean, dip and shake.
                 if (DroneHelper.CurrentController is FPVDroneController fpv && fpv.HasFlightCamera)
                 {

@@ -14,6 +14,8 @@ official release; for the original, use the link above.
   key is held. The original flying is still there as a fallback: F12, `6. Flight`, Flight Mode `Original`.
 - The pilot no longer sees parts of the drone's own model clipping into the camera view. Other players still see
   the drone.
+- The FPV strike drone has a fisheye lens and a wider view (F12, `1. FPV Drone`: Fisheye Strength, Camera Field Of
+  View). The HUD stays straight. See `docs/fisheye.md`.
 
 **No goggles, and pairing** (F12, `0. General`)
 - The FPV goggles are gone: holding the controller is enough to fly.

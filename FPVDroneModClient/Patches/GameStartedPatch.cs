@@ -38,6 +38,7 @@ namespace FPVDroneModClient.Patches
             
             InstanceHelper.CreateHudCamera();
             InstanceHelper.CreatePostProcessCamera();
+            FisheyeLens.Create();
             InstanceHelper.LoadTankAssets();
             
             Camera camera = CameraManager.Instance.Camera;
