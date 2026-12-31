@@ -1,6 +1,7 @@
 ﻿using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.DI;
 using System.Reflection;
+using FPVDroneModServer.Patches;
 using FPVDroneModServer.Services;
 using SPTarkov.Common.Logger;
 using SPTarkov.Server.Core.Models.Common;
@@ -14,6 +15,7 @@ namespace FPVDroneModServer
     public class FPVDroneModServer(
         SptLogger<FPVDroneModServer> logger,
         TankDeathService tankDeathService,
+        PmcDroneKitService pmcDroneKitService,
         WTTCustomQuestService questService,
         WTTCustomQuestZoneService zoneService,
         WTTCustomLootspawnService lootService,
@@ -42,6 +44,17 @@ namespace FPVDroneModServer
             await assortService.CreateCustomAssortSchemes(assembly, "db/assort");
             //await recipeService.CreateHideoutRecipes(Assembly.GetExecutingAssembly(), "db/recipes");
             
+            // PMC bots with strike drones (docs/pmc-strike-drones.md). On its own, so the rest of the mod still loads.
+            pmcDroneKitService.LoadConfig(ConfigPath);
+            try
+            {
+                PmcDroneKitPatch.Enable(pmcDroneKitService, message => logger.Error(message));
+            }
+            catch (Exception ex)
+            {
+                logger.Error($"[FPV Drone Mod] PMC bots get no strike drones: {ex}");
+            }
+
             // set stack size of payloads for fence to prevent error
             traderConfig.Fence.ItemStackSizeOverrideMinMax["69669ea64847b58fd5393f71"] = new MinMax<int>(1, 1);
             

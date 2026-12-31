@@ -10,6 +10,7 @@ static class Program
         JammingChecks.Run();
         BotAiChecks.Run();
         FisheyeChecks.Run();
+        PmcKitChecks.Run();
         return Check.Finish();
     }
 }
